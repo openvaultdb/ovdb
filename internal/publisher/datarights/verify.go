@@ -3,7 +3,8 @@ package datarights
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"strings"
 
@@ -94,13 +95,13 @@ func Verify(p Profile, materialized license.Declaration, names []string, ctx Con
 		if err != nil {
 			return nil, err
 		}
-		var doc map[string]json.RawMessage
+		var doc map[string]jsonv1.RawMessage
 		if err := Decode(data, &doc); err != nil {
 			return nil, err
 		}
 		var format, id string
-		_ = json.Unmarshal(doc["format"], &format)
-		_ = json.Unmarshal(doc["id"], &id)
+		_ = jsonv2.Unmarshal(doc["format"], &format, jsonv1.DefaultOptionsV1())
+		_ = jsonv2.Unmarshal(doc["id"], &id, jsonv1.DefaultOptionsV1())
 		var marker struct {
 			Format string `json:"format"`
 		}
@@ -113,7 +114,7 @@ func Verify(p Profile, materialized license.Declaration, names []string, ctx Con
 		if err := validateServerShape(doc); err != nil {
 			return nil, err
 		}
-		var licences map[string]json.RawMessage
+		var licences map[string]jsonv1.RawMessage
 		if raw, supplied := doc["licences"]; supplied {
 			if err := Decode(raw, &licences); err != nil {
 				return nil, err
@@ -223,29 +224,29 @@ func ServerIdentity(data []byte, ref Reference) (string, error) {
 	if int64(len(data)) != ref.Bytes || hex.EncodeToString(sum[:]) != ref.SHA256 {
 		return "", fmt.Errorf("server byte count or SHA256 mismatch")
 	}
-	var doc map[string]json.RawMessage
+	var doc map[string]jsonv1.RawMessage
 	if err := Decode(data, &doc); err != nil {
 		return "", err
 	}
 	var id string
-	if err := json.Unmarshal(doc["id"], &id); err != nil {
+	if err := jsonv2.Unmarshal(doc["id"], &id, jsonv1.DefaultOptionsV1()); err != nil {
 		return "", err
 	}
 	return id, nil
 }
 func DescriptorServerID(data []byte) string {
-	var doc map[string]json.RawMessage
+	var doc map[string]jsonv1.RawMessage
 	if err := Decode(data, &doc); err != nil {
 		return ""
 	}
 	var id string
-	_ = json.Unmarshal(doc["serverId"], &id)
+	_ = jsonv2.Unmarshal(doc["serverId"], &id, jsonv1.DefaultOptionsV1())
 	return id
 }
 
 // The authorship artifact may link to child databases, but never pins their
 // bytes/revisions: pinned children would create a cycle back to this artifact.
-func validateServerShape(doc map[string]json.RawMessage) error {
+func validateServerShape(doc map[string]jsonv1.RawMessage) error {
 	allowed := map[string]bool{"format": true, "id": true, "title": true, "description": true, "homepage": true, "apiUrl": true, "databases": true, "licences": true, "data_rights": true, "schemaUrl": true}
 	for key, raw := range doc {
 		if !allowed[key] {
@@ -253,13 +254,13 @@ func validateServerShape(doc map[string]json.RawMessage) error {
 		}
 		if key == "title" || key == "description" {
 			var s string
-			if err := json.Unmarshal(raw, &s); err != nil || strings.TrimSpace(s) == "" {
+			if err := jsonv2.Unmarshal(raw, &s, jsonv1.DefaultOptionsV1()); err != nil || strings.TrimSpace(s) == "" {
 				return fmt.Errorf("server descriptor text must be nonblank")
 			}
 		}
 		if key == "homepage" || key == "apiUrl" || key == "schemaUrl" {
 			var s string
-			if err := json.Unmarshal(raw, &s); err != nil {
+			if err := jsonv2.Unmarshal(raw, &s, jsonv1.DefaultOptionsV1()); err != nil {
 				return err
 			}
 			if _, err := rules.ParsePublicHTTPSURL(s); err != nil {
@@ -268,7 +269,7 @@ func validateServerShape(doc map[string]json.RawMessage) error {
 		}
 	}
 	if raw, ok := doc["databases"]; ok {
-		var databases []map[string]json.RawMessage
+		var databases []map[string]jsonv1.RawMessage
 		if err := Decode(raw, &databases); err != nil || databases == nil {
 			return fmt.Errorf("server databases must be an array")
 		}
@@ -278,7 +279,7 @@ func validateServerShape(doc map[string]json.RawMessage) error {
 			}
 			for _, key := range []string{"id", "localId", "serverDbBaseUrl", "manifestUrl", "apiUrl"} {
 				var s string
-				if err := json.Unmarshal(db[key], &s); err != nil {
+				if err := jsonv2.Unmarshal(db[key], &s, jsonv1.DefaultOptionsV1()); err != nil {
 					return fmt.Errorf("invalid child database link")
 				}
 				if key == "localId" {

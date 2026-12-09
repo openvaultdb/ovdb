@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"crypto/rand"
-	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"github.com/openvaultdb/ovdb/internal/client"
 	"github.com/openvaultdb/ovdb/internal/datapath"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 )
 
@@ -132,14 +132,14 @@ func isEmpty(cmd *cobra.Command, local *client.Local, op client.DataOp, noStart 
 			return false, err
 		}
 		var parsed client.DatabaseInfo
-		return json.Unmarshal(body, &parsed) != nil || len(parsed.Collections) == 0, nil
+		return jsoncompat.Unmarshal(body, &parsed) != nil || len(parsed.Collections) == 0, nil
 	case datapath.Collection:
 		body, err := local.Query(cmd.Context(), op, 1, noStart)
 		if err != nil {
 			return false, err
 		}
 		var parsed client.Records
-		return json.Unmarshal(body, &parsed) != nil || len(parsed.Records) == 0, nil
+		return jsoncompat.Unmarshal(body, &parsed) != nil || len(parsed.Records) == 0, nil
 	default:
 		_, err := local.Get(cmd.Context(), op, noStart)
 		if client.MissingRecord(err) {
@@ -155,30 +155,23 @@ func compactJSON(v map[string]any) string {
 	if v == nil {
 		return "{}"
 	}
-	var buf bytes.Buffer
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(v)
-	return strings.TrimSuffix(buf.String(), "\n")
+	data, _ := jsoncompat.MarshalNoHTML(v)
+	return string(data)
 }
 
 func indentJSON(v map[string]any) string {
 	if v == nil {
 		return "{}"
 	}
-	var buf bytes.Buffer
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	_ = encoder.Encode(v)
-	return strings.TrimSuffix(buf.String(), "\n")
+	data, _ := jsoncompat.MarshalIndentNoHTML(v, "  ")
+	return string(data)
 }
 
 // rawRecord is a /v1 record with its data kept byte for byte.
 type rawRecord struct {
-	Key  string          `json:"key"`
-	Path string          `json:"path"`
-	Data json.RawMessage `json:"data,omitempty"`
+	Key  string                `json:"key"`
+	Path string                `json:"path"`
+	Data jsoncompat.RawMessage `json:"data,omitempty"`
 }
 
 // withPaths adds to a /v1 read body (a record, or {"records":[…]}) each
@@ -189,7 +182,7 @@ type rawRecord struct {
 func withPaths(body []byte, collection datapath.Path, single bool) ([]byte, error) {
 	if single {
 		var rec rawRecord
-		if err := json.Unmarshal(body, &rec); err != nil {
+		if err := jsoncompat.Unmarshal(body, &rec); err != nil {
 			return nil, err
 		}
 		rec.Path = collection.String()
@@ -198,7 +191,7 @@ func withPaths(body []byte, collection datapath.Path, single bool) ([]byte, erro
 	var list struct {
 		Records []rawRecord `json:"records"`
 	}
-	if err := json.Unmarshal(body, &list); err != nil {
+	if err := jsoncompat.Unmarshal(body, &list); err != nil {
 		return nil, err
 	}
 	if list.Records == nil {
@@ -245,7 +238,7 @@ func (a *App) listCmd() *cobra.Command {
 					return err
 				}
 				var parsed client.DatabaseInfo
-				if err := json.Unmarshal(body, &parsed); err != nil {
+				if err := jsoncompat.Unmarshal(body, &parsed); err != nil {
 					return err
 				}
 				printer{cmd: cmd, json: flags.json}.document(body, func(w io.Writer) {
@@ -267,7 +260,7 @@ func (a *App) listCmd() *cobra.Command {
 					return err
 				}
 				var parsed client.Records
-				if err := json.Unmarshal(body, &parsed); err != nil {
+				if err := jsoncompat.Unmarshal(body, &parsed); err != nil {
 					return err
 				}
 				if body, err = withPaths(body, d.path, false); err != nil {
@@ -293,7 +286,7 @@ func (a *App) listCmd() *cobra.Command {
 					return err
 				}
 				var parsed client.Record
-				if err := json.Unmarshal(body, &parsed); err != nil {
+				if err := jsoncompat.Unmarshal(body, &parsed); err != nil {
 					return err
 				}
 				if body, err = withPaths(body, d.path, true); err != nil {
@@ -333,7 +326,7 @@ func (a *App) getCmd() *cobra.Command {
 				return err
 			}
 			var parsed client.Record
-			if err := json.Unmarshal(body, &parsed); err != nil {
+			if err := jsoncompat.Unmarshal(body, &parsed); err != nil {
 				return err
 			}
 			if body, err = withPaths(body, d.path, true); err != nil {
@@ -360,9 +353,7 @@ func readObject(cmd *cobra.Command, arg string) (map[string]any, error) {
 		}
 	}
 	var object map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if err := decoder.Decode(&object); err != nil || object == nil {
+	if err := jsoncompat.DecodeNumber(bytes.NewReader(data), &object); err != nil || object == nil {
 		reason := uicopy.T("data.json_object", nil)
 		if err != nil {
 			reason += " (" + err.Error() + ")"
@@ -382,10 +373,8 @@ func parseFields(cmd *cobra.Command, fields []string) ([]map[string]any, error) 
 			return nil, usageError(cmd, uicopy.T("data.field_invalid", map[string]string{"field": field}))
 		}
 		var value any = raw
-		decoder := json.NewDecoder(strings.NewReader(raw))
-		decoder.UseNumber()
 		var literal any
-		if err := decoder.Decode(&literal); err == nil && !decoder.More() {
+		if jsoncompat.UnmarshalNumber([]byte(raw), &literal) == nil {
 			value = literal
 		}
 		updates = append(updates, map[string]any{"fieldName": name, "value": value})

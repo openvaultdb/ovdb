@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 	"strings"
 	"text/tabwriter"
@@ -12,6 +11,7 @@ import (
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/client"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
 
@@ -121,7 +121,7 @@ The token secret is printed ONCE and never stored: save it immediately.
 			return err
 		}
 		var created tokenDocument
-		if err := json.Unmarshal(body, &created); err != nil {
+		if err := jsoncompat.Unmarshal(body, &created); err != nil {
 			return err
 		}
 		printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -153,7 +153,7 @@ without their secrets.` + tokenHelpRemote
 		var listed struct {
 			Tokens []tokenDocument `json:"tokens"`
 		}
-		if err := json.Unmarshal(body, &listed); err != nil {
+		if err := jsoncompat.Unmarshal(body, &listed); err != nil {
 			return err
 		}
 		printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {

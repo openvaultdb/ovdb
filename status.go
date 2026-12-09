@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/openvaultdb/ovdb/internal/cli"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 func fetchJSON(url string) (map[string]any, error) {
@@ -27,7 +27,7 @@ func fetchJSON(url string) (map[string]any, error) {
 		return nil, fmt.Errorf("%s: %s", resp.Status, string(body))
 	}
 	var out map[string]any
-	if err = json.Unmarshal(body, &out); err != nil {
+	if err = jsoncompat.Unmarshal(body, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -49,7 +49,7 @@ func newStatusCmd(app *cli.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out, _ := json.MarshalIndent(status, "", "  ")
+			out, _ := jsoncompat.MarshalIndent(status, "  ")
 			_, _ = fmt.Fprintln(cmd.OutOrStdout(), string(out))
 			return nil
 		},

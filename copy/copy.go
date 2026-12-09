@@ -8,9 +8,10 @@ package uicopy
 
 import (
 	"embed"
-	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 //go:embed en.json
@@ -28,7 +29,7 @@ func mustLoadCatalogue() map[string]string {
 		panic(fmt.Sprintf("uicopy: reading embedded en.json: %v", err))
 	}
 	var out map[string]string
-	if err := json.Unmarshal(data, &out); err != nil {
+	if err := jsoncompat.Unmarshal(data, &out); err != nil {
 		panic(fmt.Sprintf("uicopy: parsing embedded en.json: %v", err))
 	}
 	return out

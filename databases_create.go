@@ -1,12 +1,12 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"time"
 
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/spf13/cobra"
 )
 
@@ -69,7 +69,7 @@ the new database — printed ONCE, save it immediately.`,
 					ExpiresAt  *time.Time `json:"expiresAt"`
 				} `json:"token"`
 			}
-			if err = json.Unmarshal(b, &resp); err != nil {
+			if err = jsoncompat.Unmarshal(b, &resp); err != nil {
 				return fmt.Errorf("parse response: %w", err)
 			}
 			cmd.Println("Database created successfully.")

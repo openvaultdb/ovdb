@@ -5,7 +5,8 @@ package preflight
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"reflect"
 	"slices"
@@ -191,12 +192,12 @@ func checkPublisher(reader repo.Reader, p Publisher, baseline *pinchain.Receipt,
 			return fmt.Errorf("publisher model/meaning artifact drift")
 		}
 	}
-	definition, _ := json.Marshal(m.SourceDefinition.Value)
+	definition, _ := jsonv2.Marshal(m.SourceDefinition.Value, jsonv1.DefaultOptionsV1())
 	want, err := source.Parse(reviewedDefinition)
 	if err != nil {
 		return fmt.Errorf("reviewed source definition unavailable")
 	}
-	wantBytes, _ := json.Marshal(want)
+	wantBytes, _ := jsonv2.Marshal(want, jsonv1.DefaultOptionsV1())
 	if !slices.Equal(definition, wantBytes) {
 		return fmt.Errorf("publisher source definition differs from reviewed native contract")
 	}

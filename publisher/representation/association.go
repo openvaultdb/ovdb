@@ -1,8 +1,10 @@
 package representation
 
 import (
-	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -11,13 +13,18 @@ import (
 // numberJSON keeps numeric tokens intact after the shared bounded strict checks.
 // Equality never rounds an original/embedded snapshot through float64.
 func numberJSON(data []byte, out any) error {
-	var raw json.RawMessage
+	var raw jsonv1.RawMessage
 	if err := strictJSON(data, MaxDocumentBytes, &raw); err != nil {
 		return err
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	return decoder.Decode(out)
+	return jsonv2.Unmarshal(raw, out, jsonv1.DefaultOptionsV1(), jsonv2.WithUnmarshalers(jsonv2.UnmarshalFromFunc(func(d *jsontext.Decoder, value *any) error {
+		if d.PeekKind() != '0' {
+			return errors.ErrUnsupported
+		}
+		tok, _ := d.ReadToken()
+		*value = jsonv1.Number(tok.String())
+		return nil
+	})))
 }
 func checkSnapshotAssociation(raw any, receipt []byte, c Contract, ctx Context, metadata []byte, records int64) error {
 	association, ok := raw.(map[string]any)
@@ -88,7 +95,7 @@ func checkSnapshotAssociation(raw any, receipt []byte, c Contract, ctx Context, 
 		return fmt.Errorf("selected original file/hash differs from native data")
 	}
 	counts, _ := original["counts"].(map[string]any)
-	count, ok := counts[c.Target.Entity].(json.Number)
+	count, ok := counts[c.Target.Entity].(jsonv1.Number)
 	if !ok {
 		return fmt.Errorf("original entity count must exist as an integer")
 	}

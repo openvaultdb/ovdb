@@ -13,7 +13,6 @@
 package runtime
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -22,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 )
 
@@ -60,14 +60,14 @@ func ReadRecord(runtimeDir string) (*Record, error) {
 		return nil, err
 	}
 	var record Record
-	if err := json.Unmarshal(data, &record); err != nil {
+	if err := jsoncompat.Unmarshal(data, &record); err != nil {
 		return nil, fmt.Errorf("read %s: %w", RecordFile, err)
 	}
 	return &record, nil
 }
 
 func writeRecord(runtimeDir string, record Record) error {
-	data, err := json.MarshalIndent(record, "", "  ")
+	data, err := jsoncompat.MarshalIndent(record, "  ")
 	if err != nil {
 		return err
 	}

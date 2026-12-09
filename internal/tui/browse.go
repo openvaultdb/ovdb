@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"bytes"
-	"encoding/json"
 	"strconv"
 	"strings"
 
@@ -11,6 +9,7 @@ import (
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/client"
 	"github.com/openvaultdb/ovdb/internal/datapath"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 )
@@ -98,13 +97,13 @@ func (m Model) loadBrowseDatabasesCmd() tea.Cmd {
 			return browseDatabasesMsg{err: err}
 		}
 		var document setup.DatabasesDocument
-		if err := json.Unmarshal(body, &document); err != nil {
+		if err := jsoncompat.Unmarshal(body, &document); err != nil {
 			return browseDatabasesMsg{err: err}
 		}
 		msg := browseDatabasesMsg{databases: document.Databases}
 		if body, err := local.Context(ctx); err == nil {
 			var context dbcontext.Document
-			if json.Unmarshal(body, &context) == nil && context.Context != nil {
+			if jsoncompat.Unmarshal(body, &context) == nil && context.Context != nil {
 				msg.current = context.Context.Database
 			}
 		}
@@ -135,7 +134,7 @@ func (m Model) loadBrowseCmd(db string, path datapath.Path, page int) tea.Cmd {
 				return browseLoadedMsg{path: path, err: err}
 			}
 			var info client.DatabaseInfo
-			if err := json.Unmarshal(body, &info); err != nil {
+			if err := jsoncompat.Unmarshal(body, &info); err != nil {
 				return browseLoadedMsg{path: path, err: err}
 			}
 			for _, name := range info.Collections {
@@ -161,7 +160,7 @@ func (m Model) loadBrowseCmd(db string, path datapath.Path, page int) tea.Cmd {
 				return browseLoadedMsg{path: path, err: err}
 			}
 			var record client.Record
-			if err := json.Unmarshal(body, &record); err != nil {
+			if err := jsoncompat.Unmarshal(body, &record); err != nil {
 				return browseLoadedMsg{path: path, err: err}
 			}
 			msg.record = strings.Split(prettyJSON(record.Data), "\n")
@@ -174,12 +173,13 @@ func encodeJSON(v map[string]any, indent string) string {
 	if v == nil {
 		v = map[string]any{}
 	}
-	var buf bytes.Buffer
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", indent)
-	_ = encoder.Encode(v)
-	return strings.TrimSuffix(buf.String(), "\n")
+	var data []byte
+	if indent == "" {
+		data, _ = jsoncompat.MarshalNoHTML(v)
+	} else {
+		data, _ = jsoncompat.MarshalIndentNoHTML(v, indent)
+	}
+	return string(data)
 }
 
 func oneLineJSON(v map[string]any) string { return encodeJSON(v, "") }

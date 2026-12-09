@@ -10,9 +10,10 @@ package envelope
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"net/http"
+
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 // Schema is the version of every local API body and --json document.
@@ -100,7 +101,7 @@ type Error struct {
 	// change), as the same list its success document carries. It is absent
 	// when nothing changed, so a failure that touched nothing is the
 	// document it always was.
-	Targets json.RawMessage `json:"targets,omitempty"`
+	Targets jsoncompat.RawMessage `json:"targets,omitempty"`
 }
 
 // New returns an Error with code and message and an empty next list.
@@ -154,15 +155,13 @@ type body struct {
 // command's --json output byte-for-byte equal to the API response body
 // (configuration-parity#REQ:json-equals-api).
 func Marshal(v any) []byte {
-	var buf bytes.Buffer
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(v); err != nil {
+	data, err := jsoncompat.MarshalNoHTML(v)
+	if err != nil {
 		// Every document is built from plain structs of strings, numbers and
 		// slices; failing to encode one is a programming error.
 		panic("envelope: encoding a schema document: " + err.Error())
 	}
-	return buf.Bytes()
+	return append(data, '\n')
 }
 
 // MarshalError renders e as the failure document.
@@ -176,7 +175,7 @@ func MarshalError(e *Error) []byte {
 // Decode parses a failure document, returning nil when data is not one.
 func Decode(data []byte) *Error {
 	var b body
-	if err := json.Unmarshal(data, &b); err != nil || b.Schema != Schema || b.Error == nil || b.Error.Code == "" {
+	if err := jsoncompat.Unmarshal(data, &b); err != nil || b.Schema != Schema || b.Error == nil || b.Error.Code == "" {
 		return nil
 	}
 	if b.Error.Next == nil {

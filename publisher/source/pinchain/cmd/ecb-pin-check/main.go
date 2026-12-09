@@ -4,7 +4,9 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"flag"
 	"fmt"
 	"io"
@@ -41,9 +43,8 @@ func run(args []string, out, errOut io.Writer) int {
 		_, _ = fmt.Fprintln(errOut, err)
 		return 1
 	}
-	encoder := json.NewEncoder(out)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(receipt); err != nil {
+	data, _ := jsonv2.Marshal(receipt, jsonv1.DefaultOptionsV1(), jsontext.Multiline(true), jsontext.WithIndent("  "))
+	if _, err := out.Write(append(data, '\n')); err != nil {
 		_, _ = fmt.Fprintln(errOut, "cannot write metadata receipt")
 		return 1
 	}

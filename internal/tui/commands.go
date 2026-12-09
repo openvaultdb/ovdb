@@ -1,13 +1,13 @@
 package tui
 
 import (
-	"encoding/json"
 	"strconv"
 
 	tea "charm.land/bubbletea/v2"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/localserver"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
@@ -20,19 +20,19 @@ import (
 
 func decodeHome(body []byte) (setup.HomeDocument, error) {
 	var document setup.HomeDocument
-	err := json.Unmarshal(body, &document)
+	err := jsoncompat.Unmarshal(body, &document)
 	return document, err
 }
 
 func decodeServer(body []byte) (setup.ServerDocument, error) {
 	var document setup.ServerDocument
-	err := json.Unmarshal(body, &document)
+	err := jsoncompat.Unmarshal(body, &document)
 	return document, err
 }
 
 func decodeConfig(body []byte) (setup.ConfigDocument, error) {
 	var document setup.ConfigDocument
-	err := json.Unmarshal(body, &document)
+	err := jsoncompat.Unmarshal(body, &document)
 	return document, err
 }
 
@@ -173,7 +173,7 @@ func (m Model) openBrowserCmd() tea.Cmd {
 			return loginLinkMsg{err: err}
 		}
 		var link localserver.LoginLink
-		if decErr := json.Unmarshal(body, &link); decErr != nil {
+		if decErr := jsoncompat.Unmarshal(body, &link); decErr != nil {
 			return loginLinkMsg{err: decErr}
 		}
 		return loginLinkMsg{link: link, openErr: openBrowser(link.URL)}

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bufio"
-	"encoding/json"
 	"io"
 	"os"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/client"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/localserver"
 	"github.com/openvaultdb/ovdb/internal/setup/demo"
 )
@@ -62,7 +62,7 @@ func (a *App) demoInstallCmd() *cobra.Command {
 				return err
 			}
 			var document demo.Document
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -106,7 +106,7 @@ func (a *App) confirmDemo(cmd *cobra.Command, local *client.Local, where, id str
 	// Installed already: installing writes nothing and says so, no question.
 	if body, err := local.Demo(cmd.Context()); err == nil {
 		var document demo.Document
-		if json.Unmarshal(body, &document) == nil && document.Installed && (id == "" || strings.EqualFold(id, document.Database)) {
+		if jsoncompat.Unmarshal(body, &document) == nil && document.Installed && (id == "" || strings.EqualFold(id, document.Database)) {
 			return true, nil
 		}
 	}
@@ -137,7 +137,7 @@ func (a *App) demoOpenCmd() *cobra.Command {
 				return err
 			}
 			var link localserver.LoginLink
-			if err := json.Unmarshal(body, &link); err != nil {
+			if err := jsoncompat.Unmarshal(body, &link); err != nil {
 				return err
 			}
 			opened := !printURL && a.openBrowser(link.URL) == nil
@@ -177,7 +177,7 @@ func (a *App) demoStatusCmd() *cobra.Command {
 				return err
 			}
 			var document demo.Document
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {

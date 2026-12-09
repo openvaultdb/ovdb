@@ -3,12 +3,13 @@ package runtime
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 // The lifecycle endpoints of the local API.
@@ -49,7 +50,7 @@ func Probe(ctx context.Context, port int, secret string) (*Whoami, error) {
 		return nil, err
 	}
 	var whoami Whoami
-	if err := json.Unmarshal(body, &whoami); err != nil || whoami.InstanceID == "" {
+	if err := jsoncompat.Unmarshal(body, &whoami); err != nil || whoami.InstanceID == "" {
 		return nil, fmt.Errorf("whoami on port %d: not an OVDB server", port)
 	}
 	return &whoami, nil

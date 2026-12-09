@@ -4,7 +4,9 @@ package datarights
 import (
 	"bytes"
 	"encoding/hex"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
 	"reflect"
@@ -80,50 +82,37 @@ func Decode(data []byte, target any) error {
 	if !utf8.Valid(data) {
 		return fmt.Errorf("rights document is not valid UTF-8")
 	}
-	d := json.NewDecoder(bytes.NewReader(data))
-	d.UseNumber()
+	d := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowInvalidUTF8(false))
 	if err := walk(d, 0, reflect.TypeOf(target)); err != nil {
 		return err
 	}
-	if _, err := d.Token(); err != io.EOF {
+	if _, err := d.ReadToken(); err != io.EOF {
 		return fmt.Errorf("rights document must contain one JSON value")
 	}
-	d = json.NewDecoder(bytes.NewReader(data))
-	d.DisallowUnknownFields()
-	return d.Decode(target)
+	return jsonv2.Unmarshal(data, target, jsonv1.DefaultOptionsV1(), jsonv2.MatchCaseInsensitiveNames(false), jsonv2.RejectUnknownMembers(true))
 }
-func walk(d *json.Decoder, depth int, target reflect.Type) error {
+func walk(d *jsontext.Decoder, depth int, target reflect.Type) error {
 	for target != nil && target.Kind() == reflect.Pointer {
 		target = target.Elem()
 	}
-	if target == reflect.TypeFor[json.RawMessage]() {
+	if target == reflect.TypeFor[jsonv1.RawMessage]() {
 		target = nil
 	}
 	if depth > 64 {
 		return fmt.Errorf("rights nesting exceeds 64")
 	}
-	token, err := d.Token()
+	token, err := d.ReadToken()
 	if err != nil {
 		return err
 	}
-	delimiter, ok := token.(json.Delim)
-	if !ok {
-		return nil
-	}
-	switch delimiter {
+	switch token.Kind() {
 	case '{':
-		seen := map[string]bool{}
-		for d.More() {
-			key, err := d.Token()
+		for d.PeekKind() != '}' {
+			key, err := d.ReadToken()
 			if err != nil {
 				return err
 			}
-			text, ok := key.(string)
-			if !ok || seen[text] {
-				return fmt.Errorf("duplicate rights key")
-			}
-			seen[text] = true
-			child, err := fieldType(target, text)
+			child, err := fieldType(target, key.String())
 			if err != nil {
 				return err
 			}
@@ -131,19 +120,23 @@ func walk(d *json.Decoder, depth int, target reflect.Type) error {
 				return err
 			}
 		}
-	default: // Decoder only yields opening delimiters at a value boundary.
+		_, err = d.ReadToken()
+		return err
+	case '[':
 		var child reflect.Type
 		if target != nil && (target.Kind() == reflect.Slice || target.Kind() == reflect.Array) {
 			child = target.Elem()
 		}
-		for d.More() {
+		for d.PeekKind() != ']' {
 			if err := walk(d, depth+1, child); err != nil {
 				return err
 			}
 		}
+		_, err = d.ReadToken()
+		return err
+	default:
+		return nil
 	}
-	_, err = d.Token()
-	return err
 }
 
 // fieldType uses exact JSON tags. encoding/json's case folding must never
@@ -172,11 +165,11 @@ func fieldType(target reflect.Type, key string) (reflect.Type, error) {
 func ParseProfile(data []byte, profile license.Profile, names []string) (*Profile, error) {
 	// Raw fields preserve explicit null, which a pointer alone would mistake for inheritance.
 	var raw struct {
-		Format     string                     `json:"format"`
-		Server     json.RawMessage            `json:"server"`
-		Database   json.RawMessage            `json:"database"`
-		Recordsets map[string]json.RawMessage `json:"recordsets"`
-		Provenance json.RawMessage            `json:"provenance"`
+		Format     string                       `json:"format"`
+		Server     jsonv1.RawMessage            `json:"server"`
+		Database   jsonv1.RawMessage            `json:"database"`
+		Recordsets map[string]jsonv1.RawMessage `json:"recordsets"`
+		Provenance jsonv1.RawMessage            `json:"provenance"`
 	}
 	if err := Decode(data, &raw); err != nil {
 		return nil, err
@@ -227,13 +220,13 @@ func ParseProvenance(data []byte) (*Provenance, error) {
 	var p Provenance
 	// Notice fields get supplied-field validation via closed raw object checks.
 	var raw struct {
-		Format          string          `json:"format"`
-		Attribution     json.RawMessage `json:"attribution"`
-		FreeSource      json.RawMessage `json:"freeSource"`
-		Transformations []string        `json:"transformations"`
-		Inputs          []Reference     `json:"inputs"`
-		Terms           []Reference     `json:"terms"`
-		CapturedAt      json.RawMessage `json:"capturedAt"`
+		Format          string            `json:"format"`
+		Attribution     jsonv1.RawMessage `json:"attribution"`
+		FreeSource      jsonv1.RawMessage `json:"freeSource"`
+		Transformations []string          `json:"transformations"`
+		Inputs          []Reference       `json:"inputs"`
+		Terms           []Reference       `json:"terms"`
+		CapturedAt      jsonv1.RawMessage `json:"capturedAt"`
 	}
 	if err := Decode(data, &raw); err != nil {
 		return nil, err
@@ -253,8 +246,8 @@ func ParseProvenance(data []byte) (*Provenance, error) {
 		if _, err := license.ParseJSON([]byte(fmt.Sprintf(`{"text":%s}`, quote(n.Text))), license.Directory); err != nil {
 			return nil, err
 		}
-		var fields map[string]json.RawMessage
-		_ = json.Unmarshal(value, &fields)
+		var fields map[string]jsonv1.RawMessage
+		_ = jsonv2.Unmarshal(value, &fields, jsonv1.DefaultOptionsV1())
 		if _, ok := fields["url"]; ok || n.URL != "" {
 			// Decode already checked the field type; presence keeps null/blank
 			// explicit URLs distinct from an omitted optional URL.
@@ -284,7 +277,7 @@ func ParseProvenance(data []byte) (*Provenance, error) {
 	}
 	// Every decoded Reference was validated by its closed UnmarshalJSON.
 	if len(raw.CapturedAt) > 0 {
-		if err := json.Unmarshal(raw.CapturedAt, &p.CapturedAt); err != nil {
+		if err := jsonv2.Unmarshal(raw.CapturedAt, &p.CapturedAt, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, err
 		}
 		if _, err := time.Parse("2006-01-02", p.CapturedAt); err != nil {
@@ -293,7 +286,7 @@ func ParseProvenance(data []byte) (*Provenance, error) {
 	}
 	return &p, nil
 }
-func quote(s string) string { b, _ := json.Marshal(s); return string(b) }
+func quote(s string) string { b, _ := jsonv2.Marshal(s, jsonv1.DefaultOptionsV1()); return string(b) }
 
 // UnmarshalJSON preserves presence and rejects null/missing reference fields.
 func (r *Reference) UnmarshalJSON(data []byte) error {
@@ -302,8 +295,8 @@ func (r *Reference) UnmarshalJSON(data []byte) error {
 	if err := Decode(data, &out); err != nil {
 		return err
 	}
-	var fields map[string]json.RawMessage
-	_ = json.Unmarshal(data, &fields) // Decode already checked this exact JSON value.
+	var fields map[string]jsonv1.RawMessage
+	_ = jsonv2.Unmarshal(data, &fields, jsonv1.DefaultOptionsV1()) // Decode already checked this exact JSON value.
 	for _, key := range []string{"path", "sha256", "bytes"} {
 		value, ok := fields[key]
 		if !ok || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
@@ -313,7 +306,7 @@ func (r *Reference) UnmarshalJSON(data []byte) error {
 	for _, key := range []string{"repository", "revision"} {
 		if value, ok := fields[key]; ok {
 			var s string
-			if err := json.Unmarshal(value, &s); err != nil || s == "" {
+			if err := jsonv2.Unmarshal(value, &s, jsonv1.DefaultOptionsV1()); err != nil || s == "" {
 				return fmt.Errorf("explicit reference %s must be nonblank", key)
 			}
 		}

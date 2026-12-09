@@ -22,13 +22,13 @@ package web
 
 import (
 	"embed"
-	"encoding/json"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 // Dist holds every file the Vite build emitted, or only .gitkeep in a clone
@@ -168,7 +168,7 @@ type Route struct {
 // Routes returns the console's client-side routes.
 func Routes() []Route {
 	var routes []Route
-	if err := json.Unmarshal(routesJSON, &routes); err != nil {
+	if err := jsoncompat.Unmarshal(routesJSON, &routes); err != nil {
 		panic("web: routes.json: " + err.Error()) // embedded at compile time
 	}
 	return routes

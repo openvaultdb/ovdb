@@ -2,7 +2,8 @@ package representation
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
 	"maps"
@@ -77,9 +78,9 @@ func exactModel(data []byte, out any, native bool) error {
 		}
 	}
 	if words == currentWords {
-		data, _ = json.Marshal(asEarlier(root)) // a value that was just decoded from JSON encodes
+		data, _ = jsonv2.Marshal(asEarlier(root), jsonv1.DefaultOptionsV1()) // a value that was just decoded from JSON encodes
 	}
-	return json.Unmarshal(data, out)
+	return jsonv2.Unmarshal(data, out, jsonv1.DefaultOptionsV1())
 }
 
 func exactSnapshot(data []byte, out any) error {
@@ -101,7 +102,7 @@ func exactSnapshot(data []byte, out any) error {
 			return err
 		}
 	}
-	return json.Unmarshal(data, out)
+	return jsonv2.Unmarshal(data, out, jsonv1.DefaultOptionsV1())
 }
 
 func exactClosed(data []byte, out any, fields []string, rows bool) error {
@@ -121,9 +122,7 @@ func exactClosed(data []byte, out any, fields []string, rows bool) error {
 			}
 		}
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	return decoder.Decode(out)
+	return jsonv2.Unmarshal(data, out, jsonv1.DefaultOptionsV1(), jsonv2.MatchCaseInsensitiveNames(false), jsonv2.RejectUnknownMembers(true))
 }
 
 // scalarEscapes preserves every valid scalar, including U+FFFD, and rejects

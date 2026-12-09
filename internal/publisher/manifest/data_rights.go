@@ -1,7 +1,8 @@
 package manifest
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 
 	"github.com/openvaultdb/openvaultdb-go/pkg/license"
 	"github.com/openvaultdb/ovdb/internal/publisher/datarights"
@@ -27,7 +28,7 @@ func nodeValue(n *Node) any {
 	case kindBool:
 		return n.Text == "true"
 	case kindNumber:
-		return json.Number(n.Text)
+		return jsonv1.Number(n.Text)
 	case kindSeq:
 		out := make([]any, 0, len(n.Items))
 		for _, v := range n.Items {
@@ -42,7 +43,10 @@ func nodeValue(n *Node) any {
 		return out
 	}
 }
-func nodeJSON(n *Node) []byte { data, _ := json.Marshal(nodeValue(n)); return data }
+func nodeJSON(n *Node) []byte {
+	data, _ := jsonv2.Marshal(nodeValue(n), jsonv1.DefaultOptionsV1())
+	return data
+}
 
 func (k *manifestChecker) dataDeclaration() {
 	n := k.m.Field("licences").Field("data")
@@ -90,7 +94,7 @@ func (j *Judge) descriptorRights(object map[string]any, paired Manifest, out *De
 		}
 		return
 	}
-	data, _ := json.Marshal(value)
+	data, _ := jsonv2.Marshal(value, jsonv1.DefaultOptionsV1())
 	profile, err := datarights.ParseProfile(data, licenseProfile(j.profile), paired.Recordsets.Value)
 	if err != nil {
 		c.add("descriptor-data-rights", 1, "data_rights: %s", plain(err.Error()))
@@ -100,8 +104,8 @@ func (j *Judge) descriptorRights(object map[string]any, paired Manifest, out *De
 		c.add("descriptor-data-rights", 1, "descriptor data_rights requires the same manifest profile")
 		return
 	}
-	expected, _ := json.Marshal(paired.DataRights.Value)
-	actual, _ := json.Marshal(profile)
+	expected, _ := jsonv2.Marshal(paired.DataRights.Value, jsonv1.DefaultOptionsV1())
+	actual, _ := jsonv2.Marshal(profile, jsonv1.DefaultOptionsV1())
 	if string(expected) != string(actual) {
 		c.add("descriptor-data-rights", 1, "descriptor and manifest must retain identical raw declarations and pins")
 	}
@@ -110,7 +114,7 @@ func (j *Judge) descriptorRights(object map[string]any, paired Manifest, out *De
 		c.add("descriptor-data-rights", 1, "materialized licences.data is required")
 		return
 	}
-	raw, _ := json.Marshal(licences["data"])
+	raw, _ := jsonv2.Marshal(licences["data"], jsonv1.DefaultOptionsV1())
 	db, err := license.ParseJSON(raw, licenseProfile(j.profile))
 	if err != nil || !paired.DataDeclaration.Usable() || db.Normalized() != paired.DataDeclaration.Value.Normalized() {
 		c.add("descriptor-data-rights", 1, "materialized database licences.data must equal the manifest")
@@ -143,7 +147,7 @@ func (j *Judge) descriptorRights(object map[string]any, paired Manifest, out *De
 			c.add("descriptor-data-rights", 1, "recordset licences.data is required in the rights profile")
 			continue
 		}
-		encoded, _ := json.Marshal(terms["data"])
+		encoded, _ := jsonv2.Marshal(terms["data"], jsonv1.DefaultOptionsV1())
 		declared, err := license.ParseJSON(encoded, licenseProfile(j.profile))
 		if err != nil || declared.Normalized() != expected.Normalized() {
 			c.add("descriptor-data-rights", 1, "recordset terms must equal the effective whole declaration")

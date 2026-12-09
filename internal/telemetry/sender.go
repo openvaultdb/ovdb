@@ -3,11 +3,12 @@ package telemetry
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 // Build-time values, set with -ldflags -X (see .goreleaser.yaml). A build
@@ -272,7 +273,7 @@ func Payload(key string, events []Event, meta Meta) []byte {
 	for _, e := range events {
 		body.Batch = append(body.Batch, batchEvent{Event: e.name, Properties: e.Properties(meta)})
 	}
-	data, _ := json.Marshal(body)
+	data, _ := jsoncompat.Marshal(body)
 	return data
 }
 

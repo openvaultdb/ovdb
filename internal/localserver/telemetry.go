@@ -2,13 +2,13 @@ package localserver
 
 import (
 	"bytes"
-	"encoding/json"
 	"io"
 	"net/http"
 	"time"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/setup/demo"
 	"github.com/openvaultdb/ovdb/internal/setup/explore"
@@ -167,7 +167,7 @@ func (s *localServer) observe(e endpoint, w http.ResponseWriter, r *http.Request
 	elapsed := s.opts.Now().Sub(start)
 	if step == "skills" {
 		var body skills.InstallRequest
-		_ = json.Unmarshal(request, &body)
+		_ = jsoncompat.Unmarshal(request, &body)
 		var failure error
 		if !success {
 			failure = envelope.Decode(c.body.Bytes())
@@ -187,24 +187,24 @@ func consoleEvent(step string, request, response []byte, success bool, elapsed t
 	switch step {
 	case "create":
 		var body setup.CreateRequest
-		_ = json.Unmarshal(request, &body)
+		_ = jsoncompat.Unmarshal(request, &body)
 		if body.Engine == "" {
 			body.Engine = setup.EngineInGitDB
 		}
 		return telemetry.NewDatabaseCreated(body.Engine, success, elapsed)
 	case "connect":
 		var body setup.ConnectRequest
-		_ = json.Unmarshal(request, &body)
+		_ = jsoncompat.Unmarshal(request, &body)
 		var result setup.DatabaseResult
-		if json.Unmarshal(response, &result) == nil && result.Database.Engine != "" {
+		if jsoncompat.Unmarshal(response, &result) == nil && result.Database.Engine != "" {
 			body.Engine = result.Database.Engine
 		}
 		return telemetry.NewDatabaseConnected(body.Engine, success, elapsed)
 	case "demo":
 		var document demo.Document
-		return telemetry.NewDemoInstalled(success, success && json.Unmarshal(response, &document) == nil && document.AlreadyInstalled)
+		return telemetry.NewDemoInstalled(success, success && jsoncompat.Unmarshal(response, &document) == nil && document.AlreadyInstalled)
 	default:
 		var document explore.DataTugCLI
-		return telemetry.NewExploreDataSelected("datatug_cli", success && json.Unmarshal(response, &document) == nil && document.OnPath)
+		return telemetry.NewExploreDataSelected("datatug_cli", success && jsoncompat.Unmarshal(response, &document) == nil && document.OnPath)
 	}
 }

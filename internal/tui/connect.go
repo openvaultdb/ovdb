@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
 
@@ -74,7 +74,7 @@ func (m Model) loadConnectEnginesCmd() tea.Cmd {
 			return connectEnginesMsg{err: err}
 		}
 		var document setup.EnginesDocument
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		return connectEnginesMsg{document: document, err: err}
 	}
 }
@@ -92,7 +92,7 @@ func (m Model) connectCmd(request setup.ConnectRequest) tea.Cmd {
 			return connectResultMsg{err: err}
 		}
 		var result setup.DatabaseResult
-		err = json.Unmarshal(body, &result)
+		err = jsoncompat.Unmarshal(body, &result)
 		return connectResultMsg{result: result, err: err}
 	}
 }

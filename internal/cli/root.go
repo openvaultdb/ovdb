@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"strings"
 
@@ -11,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/telemetry"
 	"github.com/openvaultdb/ovdb/internal/tui"
@@ -51,7 +51,7 @@ func (a *App) bootstrap(cmd *cobra.Command) error {
 			return err
 		}
 		var status setup.Status
-		if err := json.Unmarshal(body, &status); err != nil {
+		if err := jsoncompat.Unmarshal(body, &status); err != nil {
 			return err
 		}
 		w := cmd.OutOrStdout()

@@ -5,7 +5,8 @@ package source
 import (
 	"bytes"
 	_ "embed"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"regexp"
 	"slices"
@@ -99,7 +100,7 @@ var compiledSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
 
 func compileSchema(id string, data []byte) (*jsonschema.Schema, error) {
 	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
+	if err := jsonv2.Unmarshal(data, &value, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, err
 	}
 	c := jsonschema.NewCompiler()
@@ -128,7 +129,7 @@ func parse(data []byte, schema func() (*jsonschema.Schema, error)) (*Definition,
 	}
 	var value any
 	// Decode has already established one valid JSON value.
-	_ = json.Unmarshal(data, &value)
+	_ = jsonv2.Unmarshal(data, &value, jsonv1.DefaultOptionsV1())
 	if err := s.Validate(value); err != nil {
 		return nil, fmt.Errorf("HTTP source schema: %w", err)
 	}

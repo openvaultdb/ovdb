@@ -2,11 +2,11 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/localserver"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/setup/demo"
@@ -76,7 +76,7 @@ func (l *Local) DemoLink(ctx context.Context, noStart bool) (link []byte, err er
 		return nil, err
 	}
 	var document demo.Document
-	if err := json.Unmarshal(body, &document); err != nil {
+	if err := jsoncompat.Unmarshal(body, &document); err != nil {
 		return nil, err
 	}
 	if !document.Installed {

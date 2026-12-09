@@ -1,7 +1,8 @@
 package manifest
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
@@ -71,14 +72,14 @@ func (j *Judge) descriptorSourceDefinition(object map[string]any, paired Manifes
 		c.add("descriptor-source-definition", 1, "descriptor must carry the same usable manifest source_definition")
 		return
 	}
-	b, _ := json.Marshal(v)
+	b, _ := jsonv2.Marshal(v, jsonv1.DefaultOptionsV1())
 	d, err := source.Parse(b)
 	if err != nil {
 		c.add("descriptor-source-definition", 1, "source_definition: %s", plain(err.Error()))
 		return
 	}
-	want, _ := json.Marshal(paired.SourceDefinition.Value)
-	got, _ := json.Marshal(d)
+	want, _ := jsonv2.Marshal(paired.SourceDefinition.Value, jsonv1.DefaultOptionsV1())
+	got, _ := jsonv2.Marshal(d, jsonv1.DefaultOptionsV1())
 	if string(want) != string(got) {
 		c.add("descriptor-source-definition", 1, "descriptor and manifest source_definition must be identical")
 		return
@@ -106,7 +107,7 @@ func (j *Judge) httpDescriptorTerms(object map[string]any, d source.Definition, 
 		if !ok {
 			return fmt.Errorf("materialized licences.data is required")
 		}
-		b, _ := json.Marshal(licences["data"])
+		b, _ := jsonv2.Marshal(licences["data"], jsonv1.DefaultOptionsV1())
 		declaration, err := license.ParseJSON(b, licenseProfile(j.profile))
 		if err != nil {
 			return err

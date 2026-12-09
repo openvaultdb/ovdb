@@ -1,12 +1,12 @@
 package tui
 
 import (
-	"encoding/json"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/localserver"
 	"github.com/openvaultdb/ovdb/internal/setup/demo"
 )
@@ -48,7 +48,7 @@ func (m Model) enterDemo() (Model, tea.Cmd) {
 			return demoLoadedMsg{err: err}
 		}
 		var document demo.Document
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		return demoLoadedMsg{document: document, err: err}
 	}
 }
@@ -61,7 +61,7 @@ func (m Model) installDemoCmd() tea.Cmd {
 			return demoInstalledMsg{err: err}
 		}
 		var document demo.Document
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		return demoInstalledMsg{document: document, err: err}
 	}
 }
@@ -76,7 +76,7 @@ func (m Model) openDemoCmd() tea.Cmd {
 			return demoOpenedMsg{err: err}
 		}
 		var link localserver.LoginLink
-		if err := json.Unmarshal(body, &link); err != nil {
+		if err := jsoncompat.Unmarshal(body, &link); err != nil {
 			return demoOpenedMsg{err: err}
 		}
 		return demoOpenedMsg{link: link, openErr: openBrowser(link.URL)}

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 	"os"
 	"os/signal"
@@ -12,6 +11,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/localserver"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
@@ -37,7 +37,7 @@ func jsonFlag(cmd *cobra.Command, jsonOut *bool) {
 
 func decodeServer(body []byte) (setup.Server, error) {
 	var document setup.ServerDocument
-	err := json.Unmarshal(body, &document)
+	err := jsoncompat.Unmarshal(body, &document)
 	return document.Server, err
 }
 

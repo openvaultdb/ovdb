@@ -2,13 +2,13 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/redact"
 )
 
@@ -53,7 +53,7 @@ func (l *Local) tokens(ctx context.Context, request DataRequest, verb string, no
 // --json the /v1 body is printed unchanged.
 func MapTokens(status int, body []byte, verb string) *V1Error {
 	var parsed v1ErrorBody
-	_ = json.Unmarshal(body, &parsed)
+	_ = jsoncompat.Unmarshal(body, &parsed)
 	code, known := v1Codes[strings.ToLower(parsed.Error.Code)]
 	if !known {
 		code = envelope.Internal

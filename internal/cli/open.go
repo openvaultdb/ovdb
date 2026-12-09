@@ -1,13 +1,13 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 
 	"github.com/spf13/cobra"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/browser"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/localserver"
 )
 
@@ -42,7 +42,7 @@ func (a *App) openCmd() *cobra.Command {
 				return err
 			}
 			var link localserver.LoginLink
-			if err := json.Unmarshal(body, &link); err != nil {
+			if err := jsoncompat.Unmarshal(body, &link); err != nil {
 				return err
 			}
 			opened := false

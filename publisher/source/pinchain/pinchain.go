@@ -7,7 +7,8 @@ import (
 	"context"
 	"crypto/sha256"
 	_ "embed"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"regexp"
 	"strings"
@@ -78,7 +79,7 @@ func validate(read func(Artifact) ([]byte, error)) (*Receipt, error) {
 
 func validateManifest(manifestBytes []byte, read func(Artifact) ([]byte, error)) (*Receipt, error) {
 	var p pins
-	if err := json.Unmarshal(manifestBytes, &p); err != nil {
+	if err := jsonv2.Unmarshal(manifestBytes, &p, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, err
 	}
 	if p.Format != "ovdb-ecb-metadata-pins/1" || len(p.Artifacts) != 12 {

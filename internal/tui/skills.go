@@ -1,12 +1,12 @@
 package tui
 
 import (
-	"encoding/json"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup/skills"
 )
 
@@ -67,7 +67,7 @@ func (m Model) loadSkillsCmd(offer string) tea.Cmd {
 			return skillsLoadedMsg{err: err}
 		}
 		var document skills.Document
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		return skillsLoadedMsg{document: document, offer: offer, err: err}
 	}
 }
@@ -92,7 +92,7 @@ func (m Model) installSkillCmd(id string, harnesses []string, replaceChanged boo
 			return skillInstalledMsg{err: err}
 		}
 		var document skills.InstallDocument
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		return skillInstalledMsg{document: document, err: err}
 	}
 }

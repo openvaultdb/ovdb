@@ -3,7 +3,6 @@ package client
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +13,7 @@ import (
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/datapath"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/redact"
 	"github.com/openvaultdb/ovdb/internal/runtime"
 	"github.com/openvaultdb/ovdb/internal/setup"
@@ -82,12 +82,12 @@ func (l *Local) Page(ctx context.Context, op DataOp, offset, limit int, noStart 
 			return nil, err
 		}
 		var records Records
-		if err := json.Unmarshal(body, &records); err != nil {
+		if err := jsoncompat.Unmarshal(body, &records); err != nil {
 			return nil, err
 		}
 		return records.Records[min(offset, len(records.Records)):], nil
 	}
-	name, _ := json.Marshal(op.Path.Name()) // a JSON string is a YAML string
+	name, _ := jsoncompat.Marshal(op.Path.Name()) // a JSON string is a YAML string
 	doc := fmt.Sprintf("from: {name: %s}\nlimit: %d\noffset: %d\n", name, limit, offset)
 	body, err := l.Data(ctx, DataRequest{Op: op, Method: http.MethodPost, URLPath: DatabaseURL(op.Database) + "/tugql",
 		Raw: []byte(doc), ContentType: "application/yaml"}, noStart)
@@ -95,7 +95,7 @@ func (l *Local) Page(ctx context.Context, op DataOp, offset, limit int, noStart 
 		return nil, err
 	}
 	var records Records
-	if err := json.Unmarshal(body, &records); err != nil {
+	if err := jsoncompat.Unmarshal(body, &records); err != nil {
 		return nil, err
 	}
 	return records.Records, nil
@@ -189,7 +189,7 @@ func (l *Local) v1(ctx context.Context, request DataRequest, noStart bool) (int,
 	if request.Raw != nil {
 		payload = bytes.NewReader(request.Raw)
 	} else if request.Body != nil {
-		data, err := json.Marshal(request.Body)
+		data, err := jsoncompat.Marshal(request.Body)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -259,7 +259,7 @@ const undeclaredCollection = "is not declared by this database"
 // A body that is not a /v1 error keeps its bytes and maps to internal.
 func MapV1(status int, body []byte, op DataOp) *V1Error {
 	var parsed v1ErrorBody
-	_ = json.Unmarshal(body, &parsed)
+	_ = jsoncompat.Unmarshal(body, &parsed)
 	v1Code, v1Message := strings.ToLower(parsed.Error.Code), parsed.Error.Message
 	code, known := v1Codes[v1Code]
 	switch {
