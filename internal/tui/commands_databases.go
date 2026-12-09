@@ -1,12 +1,11 @@
 package tui
 
 import (
-	"encoding/json"
-
 	tea "charm.land/bubbletea/v2"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 )
@@ -26,7 +25,7 @@ func (m Model) loadEnginesCmd() tea.Cmd {
 			return enginesLoadedMsg{err: err}
 		}
 		var document setup.EnginesDocument
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		return enginesLoadedMsg{document: document, err: err}
 	}
 }
@@ -47,7 +46,7 @@ func (m Model) reloadCmd(id string) tea.Cmd {
 			return databaseResultMsg{err: err, reloaded: true}
 		}
 		var result setup.DatabaseResult
-		err = json.Unmarshal(body, &result)
+		err = jsoncompat.Unmarshal(body, &result)
 		return databaseResultMsg{result: result, reloaded: true, err: err}
 	}
 }
@@ -62,7 +61,7 @@ func (m Model) createCmd(request setup.CreateRequest) tea.Cmd {
 			return databaseResultMsg{err: err}
 		}
 		var result setup.DatabaseResult
-		err = json.Unmarshal(body, &result)
+		err = jsoncompat.Unmarshal(body, &result)
 		return databaseResultMsg{result: result, err: err}
 	}
 }
@@ -75,7 +74,7 @@ func (m Model) removeCmd(id string) tea.Cmd {
 			return databaseResultMsg{err: err, removed: true}
 		}
 		var result setup.DatabaseResult
-		err = json.Unmarshal(body, &result)
+		err = jsoncompat.Unmarshal(body, &result)
 		return databaseResultMsg{result: result, removed: true, err: err}
 	}
 }
@@ -95,7 +94,7 @@ func (m Model) loadDatabasesCmd() tea.Cmd {
 			return databasesLoadedMsg{err: err}
 		}
 		var document setup.DatabasesDocument
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		return databasesLoadedMsg{document: document, err: err}
 	}
 }
@@ -119,7 +118,7 @@ func (m Model) useInProject(id string) (Model, tea.Cmd) {
 			return contextSetMsg{err: err}
 		}
 		var document dbcontext.Document
-		err = json.Unmarshal(body, &document)
+		err = jsoncompat.Unmarshal(body, &document)
 		next := []envelope.Next{
 			{Label: uicopy.T("home.menu.browse", nil), Command: "ovdb list /"},
 			{Label: uicopy.T("next.done", nil), Action: setup.ActionDone},

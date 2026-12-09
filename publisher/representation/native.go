@@ -1,7 +1,8 @@
 package representation
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
@@ -13,20 +14,20 @@ import (
 func (c Contract) MarshalJSON() ([]byte, error) {
 	type plain Contract
 	if c.Execution != NativeIdentifier {
-		return json.Marshal(plain(c))
+		return jsonv2.Marshal(plain(c), jsonv1.DefaultOptionsV1())
 	}
 	type nativeTarget struct {
 		Target
 		Keys *Reference `json:"keys,omitempty"`
 	}
-	return json.Marshal(struct {
+	return jsonv2.Marshal(struct {
 		Execution string       `json:"execution"`
 		Source    Source       `json:"source"`
 		Target    nativeTarget `json:"target"`
 		Native    *Native      `json:"native"`
 		Policy    Policy       `json:"policy"`
 		Decision  Decision     `json:"decision"`
-	}{c.Execution, c.Source, nativeTarget{Target: c.Target}, c.Native, c.Policy, c.Decision})
+	}{c.Execution, c.Source, nativeTarget{Target: c.Target}, c.Native, c.Policy, c.Decision}, jsonv1.DefaultOptionsV1())
 }
 
 func checkNative(c Contract, model []byte, ctx Context, metadata []byte) error {
@@ -182,9 +183,9 @@ func checkNativeProvenance(data []byte, c Contract, ctx Context, metadata []byte
 			Records    int64     `json:"records"`
 			Duplicates int64     `json:"duplicates"`
 		} `json:"native_key"`
-		Snapshot json.RawMessage `json:"snapshot"`
+		Snapshot jsonv1.RawMessage `json:"snapshot"`
 	}
-	if err := json.Unmarshal(data, &receipt); err != nil {
+	if err := jsonv2.Unmarshal(data, &receipt, jsonv1.DefaultOptionsV1()); err != nil {
 		return err
 	}
 	n := receipt.NativeKey
@@ -200,7 +201,7 @@ func checkNativeProvenance(data []byte, c Contract, ctx Context, metadata []byte
 		} `json:"outputs"`
 		Counts map[string]int64 `json:"counts"`
 	}
-	if err := json.Unmarshal(receipt.Snapshot, &original); err != nil {
+	if err := jsonv2.Unmarshal(receipt.Snapshot, &original, jsonv1.DefaultOptionsV1()); err != nil {
 		return err
 	}
 	if original.Outputs[n.Dataset.Path].SHA256 != n.Dataset.SHA256 || original.Counts[n.Entity] != n.Records {

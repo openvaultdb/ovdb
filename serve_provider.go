@@ -1,14 +1,13 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 
 	"github.com/openvaultdb/openvaultdb-go/pkg/providerreads"
 	"github.com/openvaultdb/openvaultdb-go/pkg/server"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 // These are operator-supplied admission facts, not inferred provider terms or
@@ -27,14 +26,9 @@ func loadProviderReadProfiles(path string) (map[string]server.ProviderReadProfil
 	if len(body) > providerreads.MaxMetadataBytes {
 		return nil, fmt.Errorf("provider-read profiles exceed 256 KiB")
 	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
 	var profiles map[string]server.ProviderReadProfile
-	if err := decoder.Decode(&profiles); err != nil {
+	if err := jsoncompat.UnmarshalStrict(body, &profiles); err != nil {
 		return nil, fmt.Errorf("decode provider-read profiles: %w", err)
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return nil, fmt.Errorf("provider-read profiles require exactly one JSON object")
 	}
 	if len(profiles) == 0 || len(profiles) > providerreads.MaxItems {
 		return nil, fmt.Errorf("provider-read profiles require 1..%d database entries", providerreads.MaxItems)

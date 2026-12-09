@@ -1,9 +1,9 @@
 package skills
 
 import (
-	"encoding/json"
 	"strings"
 
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/telemetry"
 )
 
@@ -24,7 +24,7 @@ func TelemetryEvents(request InstallRequest, body []byte, err error) []telemetry
 		return append(events, telemetry.NewOnboardingError("skills", err))
 	}
 	var document InstallDocument
-	if json.Unmarshal(body, &document) != nil {
+	if jsoncompat.Unmarshal(body, &document) != nil {
 		return nil
 	}
 	events := make([]telemetry.Event, 0, len(document.Outcomes))

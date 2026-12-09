@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +20,7 @@ import (
 
 	openvaultdbcloud "github.com/openvaultdb/openvaultdb-go/cloud"
 	"github.com/openvaultdb/ovdb/internal/browser"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/spf13/cobra"
 	"github.com/strongo/deviceauth"
 	"golang.org/x/oauth2"
@@ -388,7 +388,7 @@ func fetchCloudIdentity(
 		return cloudIdentity{}, cloudResponseError(response)
 	}
 	var identity cloudIdentity
-	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&identity); err != nil {
+	if err := jsoncompat.Decode(io.LimitReader(response.Body, 64<<10), &identity); err != nil {
 		return cloudIdentity{}, fmt.Errorf("decode cloud account: %w", err)
 	}
 	if identity.Subject == "" || identity.ClientID != cloudClientID {
@@ -439,7 +439,7 @@ func cloudResponseError(response *http.Response) error {
 		Error       string `json:"error"`
 		Description string `json:"error_description"`
 	}
-	if json.Unmarshal(body, &oauthError) == nil && oauthError.Error != "" {
+	if jsoncompat.Unmarshal(body, &oauthError) == nil && oauthError.Error != "" {
 		if oauthError.Description != "" {
 			message = oauthError.Error + ": " + oauthError.Description
 		} else {
@@ -520,7 +520,7 @@ func newCloudDatabasesGetCmd(flags *cloudFlags, deps cloudDependencies) *cobra.C
 				return cloudCatalogueError(err, flags)
 			}
 			if jsonOut {
-				return json.NewEncoder(cmd.OutOrStdout()).Encode(response.Database)
+				return jsoncompat.Encode(cmd.OutOrStdout(), response.Database)
 			}
 			return writeCloudDatabaseDetail(cmd.OutOrStdout(), response.Database)
 		},
@@ -548,7 +548,7 @@ func runCloudDatabasesList(
 		return cloudCatalogueError(err, flags)
 	}
 	if jsonOut {
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(databases)
+		return jsoncompat.Encode(cmd.OutOrStdout(), databases)
 	}
 	if len(databases) == 0 {
 		_, err := fmt.Fprintln(cmd.OutOrStdout(), "No cloud databases found.")

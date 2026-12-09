@@ -17,7 +17,6 @@ package client
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -30,6 +29,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 	"github.com/openvaultdb/ovdb/internal/redact"
 	"github.com/openvaultdb/ovdb/internal/runtime"
@@ -197,7 +197,7 @@ func (l *Local) Status(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	var status setup.Status
-	if err := json.Unmarshal(body, &status); err != nil {
+	if err := jsoncompat.Unmarshal(body, &status); err != nil {
 		return nil, err
 	}
 	status.SetSkills(l.installedSkills())
@@ -500,7 +500,7 @@ type Response struct {
 func (c *Client) Do(ctx context.Context, method, path string, body any) (Response, error) {
 	var payload io.Reader
 	if body != nil {
-		data, err := json.Marshal(body)
+		data, err := jsoncompat.Marshal(body)
 		if err != nil {
 			return Response{}, err
 		}

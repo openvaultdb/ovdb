@@ -1,12 +1,12 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 
 	"github.com/spf13/cobra"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup/explore"
 )
 
@@ -36,7 +36,7 @@ func (a *App) exploreCmd() *cobra.Command {
 				return err
 			}
 			var menu explore.Menu
-			if err := json.Unmarshal(body, &menu); err != nil {
+			if err := jsoncompat.Unmarshal(body, &menu); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -87,7 +87,7 @@ func (a *App) exploreDataTugCLICmd() *cobra.Command {
 				return err
 			}
 			var document explore.DataTugCLI
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -147,7 +147,7 @@ func (a *App) exploreDataTugAppCmd() *cobra.Command {
 			}
 			body := local.ExploreDataTugApp(ctxDocument.Context.Database)
 			var document explore.DataTugApp
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			opened := !printURL && a.openBrowser(document.URL) == nil

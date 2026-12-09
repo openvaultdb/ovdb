@@ -1,12 +1,12 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 
 	"github.com/spf13/cobra"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
 
@@ -38,7 +38,7 @@ func (a *App) databasesReloadCmd() *cobra.Command {
 					return err
 				}
 				var document setup.DatabasesDocument
-				if err := json.Unmarshal(body, &document); err != nil {
+				if err := jsoncompat.Unmarshal(body, &document); err != nil {
 					return err
 				}
 				p.document(body, func(w io.Writer) { writeDatabases(w, document) })
@@ -49,7 +49,7 @@ func (a *App) databasesReloadCmd() *cobra.Command {
 				return err
 			}
 			var result setup.DatabaseResult
-			if err := json.Unmarshal(body, &result); err != nil {
+			if err := jsoncompat.Unmarshal(body, &result); err != nil {
 				return err
 			}
 			p.document(body, func(w io.Writer) {

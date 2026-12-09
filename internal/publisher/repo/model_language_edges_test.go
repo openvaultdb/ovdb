@@ -2,7 +2,8 @@ package repo
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"slices"
@@ -152,8 +153,8 @@ func TestUnknownPropertyOnIncompleteModelIsCapabilityInBothMeaningFormats(t *tes
 // A bad token at a use-list member must be reported even when preceding values
 // were valid. This exercises the streaming reader independently of root framing.
 func TestUseReaderRejectsInvalidTokenAfterValidReference(t *testing.T) {
-	dec := json.NewDecoder(strings.NewReader(`["C",?]`))
-	first, err := dec.Token()
+	dec := jsontext.NewDecoder(strings.NewReader(`["C",?]`), jsonv1.DefaultOptionsV1())
+	first, err := dec.ReadToken()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,12 +2,12 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
 
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/setup/explore"
 	"github.com/openvaultdb/ovdb/internal/telemetry"
@@ -77,7 +77,7 @@ func (l *Local) PrepareDataTugCLI(ctx context.Context, db, collection string, no
 		return nil, err
 	}
 	var document explore.DataTugCLI
-	if err := json.Unmarshal(response.Body, &document); err != nil {
+	if err := jsoncompat.Unmarshal(response.Body, &document); err != nil {
 		// Not a schema-1 document (a V1Error already returned above as err
 		// would have short-circuited); pass the body through unchanged.
 		return response.Body, nil

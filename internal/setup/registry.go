@@ -1,7 +1,6 @@
 package setup
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -13,6 +12,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 	"github.com/openvaultdb/ovdb/internal/redact"
 )
@@ -170,7 +170,7 @@ func WriteMounts(runtimeDir string, mounts Mounts) error {
 	for i := range mounts.Databases {
 		mounts.Databases[i].Reason = redact.String(mounts.Databases[i].Reason)
 	}
-	data, err := json.MarshalIndent(mounts, "", "  ")
+	data, err := jsoncompat.MarshalIndent(mounts, "  ")
 	if err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func ReadMounts(runtimeDir string) (*Mounts, error) {
 		return nil, err
 	}
 	var mounts Mounts
-	if err := json.Unmarshal(data, &mounts); err != nil {
+	if err := jsoncompat.Unmarshal(data, &mounts); err != nil {
 		return nil, err
 	}
 	return &mounts, nil

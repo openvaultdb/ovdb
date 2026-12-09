@@ -2,7 +2,9 @@ package repo
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"slices"
@@ -143,15 +145,33 @@ func (k refKeys) has(key string) bool {
 // entities, properties and entity that this check has always read (see spelling). A document under either identifier that carries a key of the other
 // vocabulary, or a removed or reserved top-level key, is refused (RuleModelVocabulary, RuleModelRemoved), and so is a document under any other identifier
 // that carries a key of the current vocabulary (RuleModelVersion). A key is noticed wherever it occurs, also in a repeated key that a later one overwrites.
+func tokString(tok jsontext.Token) (string, bool) {
+	if tok.Kind() == '"' {
+		return tok.String(), true
+	}
+	return "", false
+}
+
+func v1StreamErr(data []byte, err error) error {
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		return io.ErrUnexpectedEOF
+	}
+	var syn *jsontext.SyntacticError
+	if errors.As(err, &syn) {
+		var discarded any
+		return jsonv2.Unmarshal(data, &discarded, jsonv1.DefaultOptionsV1())
+	}
+	return err
+}
+
 func readModel(data []byte) (modelSpec, error) {
 	var spec modelSpec
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	first, err := dec.Token()
+	dec := jsontext.NewDecoder(bytes.NewReader(data), jsonv1.DefaultOptionsV1())
+	first, err := dec.ReadToken()
 	if err != nil {
-		return spec, err
+		return spec, v1StreamErr(data, err)
 	}
-	if open, ok := first.(json.Delim); !ok || open != '{' {
+	if first.Kind() != '{' {
 		return spec, errNotObject
 	}
 	var name, version string
@@ -160,17 +180,17 @@ func readModel(data []byte) (modelSpec, error) {
 	var components refKeys
 	var componentGroup, enumGroup groupRead
 	var withheld []string // the removed and reserved top-level keys the document has
-	err = members(dec, func(key string, tok json.Token) error {
+	err = members(dec, func(key string, tok jsontext.Token) error {
 		switch key {
 		case "modelspec":
-			version, versioned = tok.(string) // typeof doc.modelspec === 'string'; the last of a repeated key
+			version, versioned = tokString(tok) // typeof doc.modelspec === 'string'; the last of a repeated key
 		case "module":
 			name = ""
-			if open, ok := tok.(json.Delim); ok && open == '{' {
-				return members(dec, func(key string, tok json.Token) error {
+			if tok.Kind() == '{' {
+				return members(dec, func(key string, tok jsontext.Token) error {
 					if key == "name" {
 						name = ""
-						if s, ok := tok.(string); ok {
+						if s, ok := tokString(tok); ok {
 							name = s
 							return nil
 						}
@@ -194,12 +214,12 @@ func readModel(data []byte) (modelSpec, error) {
 		return consume(dec, tok, 1)
 	})
 	if err != nil {
-		return spec, err
+		return spec, v1StreamErr(data, err)
 	}
-	if _, err := dec.Token(); err == nil {
+	if _, err := dec.ReadToken(); err == nil {
 		return spec, errTrailing
 	} else if err != io.EOF {
-		return spec, err
+		return spec, v1StreamErr(data, err)
 	}
 	if rules.ModelSourceName(name) {
 		spec.module = name
@@ -282,13 +302,13 @@ func readModel(data []byte) (modelSpec, error) {
 
 // readGroup reads the value of a top-level group of record types, whose first token is first, in the vocabulary words: the record types are read one by
 // one (see readEntity), and no more than MaxEntities of them. A repeated group is the last of them, as in JSON.parse.
-func readGroup(dec *json.Decoder, first json.Token, words spelling, group *groupRead) error {
+func readGroup(dec *jsontext.Decoder, first jsontext.Token, words spelling, group *groupRead) error {
 	group.present, group.object, group.keys = true, false, map[string]*entityInfo{}
-	if open, ok := first.(json.Delim); !ok || open != '{' {
+	if first.Kind() != '{' {
 		return consume(dec, first, 1)
 	}
 	group.object = true
-	return members(dec, func(key string, tok json.Token) error {
+	return members(dec, func(key string, tok jsontext.Token) error {
 		group.keys[key] = nil
 		if len(group.keys) > MaxEntities {
 			return words.limit
@@ -303,7 +323,7 @@ func readGroup(dec *json.Decoder, first json.Token, words spelling, group *group
 // else of a component is judged here: the check has never read the components.
 // readComponents reads actual declarations while retaining both reference spellings
 // for vocabulary checks even in JSON members later overwritten by duplicate keys.
-func readComponents(dec *json.Decoder, first json.Token, found *refKeys, group *groupRead) error {
+func readComponents(dec *jsontext.Decoder, first jsontext.Token, found *refKeys, group *groupRead) error {
 	words := earlier
 	words.members, words.otherMembers, words.ref = "fields", "properties", "*"
 	words.limit = errDeclarations
@@ -313,15 +333,15 @@ func readComponents(dec *json.Decoder, first json.Token, found *refKeys, group *
 	return err
 }
 
-func readEnums(dec *json.Decoder, first json.Token, group *groupRead) error {
+func readEnums(dec *jsontext.Decoder, first jsontext.Token, group *groupRead) error {
 	group.present, group.object, group.keys = true, false, map[string]*entityInfo{}
-	if open, ok := first.(json.Delim); !ok || open != '{' {
+	if first.Kind() != '{' {
 		return consume(dec, first, 1)
 	}
 	group.object = true
-	return members(dec, func(name string, tok json.Token) error {
+	return members(dec, func(name string, tok jsontext.Token) error {
 		info := &entityInfo{badName: !rules.ModelConceptName(name)}
-		if open, ok := tok.(json.Delim); !ok || open != '{' {
+		if tok.Kind() != '{' {
 			info.badObject = true
 		}
 		group.keys[name] = info
@@ -334,13 +354,13 @@ func readEnums(dec *json.Decoder, first json.Token, group *groupRead) error {
 
 // readEntity retains source field names/references and record uses. Component
 // values are declarations; this reader never recursively expands their values.
-func readEntity(dec *json.Decoder, first json.Token, name string, words spelling, group *groupRead) (*entityInfo, error) {
+func readEntity(dec *jsontext.Decoder, first jsontext.Token, name string, words spelling, group *groupRead) (*entityInfo, error) {
 	info := &entityInfo{badName: !rules.ModelConceptName(name)}
-	if open, ok := first.(json.Delim); !ok || open != '{' {
+	if first.Kind() != '{' {
 		info.badObject = true
 		return info, consume(dec, first, 2)
 	}
-	err := members(dec, func(key string, tok json.Token) error {
+	err := members(dec, func(key string, tok jsontext.Token) error {
 		if key == words.otherMembers {
 			group.otherMembers = true
 		}
@@ -351,11 +371,11 @@ func readEntity(dec *json.Decoder, first json.Token, name string, words spelling
 			return consume(dec, tok, 3)
 		}
 		info.props, info.names, info.noProps = nil, nil, false
-		if open, ok := tok.(json.Delim); !ok || open != '{' {
+		if tok.Kind() != '{' {
 			info.noProps = true
 			return consume(dec, tok, 3)
 		}
-		return members(dec, func(prop string, tok json.Token) error {
+		return members(dec, func(prop string, tok jsontext.Token) error {
 			delete(info.props, prop)
 			delete(info.names, prop)
 			judged, kept, err := readProperty(dec, tok, prop, words, group)
@@ -377,18 +397,18 @@ func readEntity(dec *json.Decoder, first json.Token, name string, words spelling
 	return info, err
 }
 
-func readUses(dec *json.Decoder, first json.Token, info *entityInfo) error {
+func readUses(dec *jsontext.Decoder, first jsontext.Token, info *entityInfo) error {
 	info.use, info.badUse = nil, false
-	if open, ok := first.(json.Delim); !ok || open != '[' {
+	if first.Kind() != '[' {
 		info.badUse = true
 		return consume(dec, first, 3)
 	}
-	for dec.More() {
-		tok, err := dec.Token()
+	for dec.PeekKind() != ']' {
+		tok, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
-		if ref, ok := tok.(string); ok {
+		if ref, ok := tokString(tok); ok {
 			info.use = append(info.use, ref)
 		} else {
 			info.badUse = true
@@ -397,34 +417,34 @@ func readUses(dec *json.Decoder, first json.Token, info *entityInfo) error {
 			return err
 		}
 	}
-	_, err := dec.Token()
+	_, err := dec.ReadToken()
 	return err
 }
 
-func readProperty(dec *json.Decoder, first json.Token, name string, words spelling, group *groupRead) (propInfo, bool, error) {
+func readProperty(dec *jsontext.Decoder, first jsontext.Token, name string, words spelling, group *groupRead) (propInfo, bool, error) {
 	var typ, entity, component, enum string
 	var hasType, hasEntity, hasComponent, hasEnum, enumString, enumInline bool
 	var typeWritten, entityWritten, componentWritten bool
-	if open, ok := first.(json.Delim); ok && open == '{' {
-		err := members(dec, func(key string, tok json.Token) error {
+	if first.Kind() == '{' {
+		err := members(dec, func(key string, tok jsontext.Token) error {
 			switch key {
 			case "type":
 				typeWritten = true
-				typ, hasType = tok.(string)
+				typ, hasType = tokString(tok)
 			case "entity", "record":
 				group.ownRef = group.ownRef || key == words.ref || words.ref == "*" && key == "entity"
 				group.otherRef = group.otherRef || key == words.otherRef
 				if key == words.ref || words.ref == "*" {
 					entityWritten = true
-					entity, hasEntity = tok.(string)
+					entity, hasEntity = tokString(tok)
 				}
 			case "component":
 				componentWritten = true
-				component, hasComponent = tok.(string)
+				component, hasComponent = tokString(tok)
 			case "enum":
 				hasEnum = true
-				enum, enumString = tok.(string)
-				enumInline = tok == json.Delim('[')
+				enum, enumString = tokString(tok)
+				enumInline = tok.Kind() == '['
 			}
 			return consume(dec, tok, 5)
 		})
@@ -473,38 +493,39 @@ func isTypeName(s string) bool {
 
 // members reads the members of the object whose { was read, handing each key and the first token of its value to member, which
 // reads the rest of the value.
-func members(dec *json.Decoder, member func(key string, first json.Token) error) error {
-	for dec.More() {
-		key, err := dec.Token()
+func members(dec *jsontext.Decoder, member func(key string, first jsontext.Token) error) error {
+	for dec.PeekKind() != '}' {
+		keyTok, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
-		first, err := dec.Token()
+		key := keyTok.String()
+		first, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
-		if err := member(key.(string), first); err != nil { // the decoder gives a string where a key must be
+		if err := member(key, first); err != nil {
 			return err
 		}
 	}
-	_, err := dec.Token()
+	_, err := dec.ReadToken()
 	return err
 }
 
 // consume reads the rest of a value that begins with the token first, inside a container that is parent levels deep.
-func consume(dec *json.Decoder, first json.Token, parent int) error {
-	open, ok := first.(json.Delim)
-	if !ok {
+func consume(dec *jsontext.Decoder, first jsontext.Token, parent int) error {
+	open := first.Kind()
+	if open != '{' && open != '[' {
 		return nil
 	}
 	if parent+1 > maxJSONDepth {
 		return errDepth
 	}
 	if open == '{' {
-		return members(dec, func(_ string, tok json.Token) error { return consume(dec, tok, parent+1) })
+		return members(dec, func(_ string, tok jsontext.Token) error { return consume(dec, tok, parent+1) })
 	}
-	for dec.More() {
-		tok, err := dec.Token()
+	for dec.PeekKind() != ']' {
+		tok, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
@@ -512,7 +533,7 @@ func consume(dec *json.Decoder, first json.Token, parent int) error {
 			return err
 		}
 	}
-	_, err := dec.Token()
+	_, err := dec.ReadToken()
 	return err
 }
 

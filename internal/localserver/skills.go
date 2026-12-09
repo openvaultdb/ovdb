@@ -1,8 +1,6 @@
 package localserver
 
 import (
-	"bytes"
-	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -10,6 +8,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup/skills"
 )
 
@@ -65,9 +64,9 @@ func (s *localServer) getSkills(w http.ResponseWriter, r *http.Request) {
 // made in the interface that sent it (REQ:explicit-consent-to-install).
 func (s *localServer) installSkill(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	var fields map[string]json.RawMessage
+	var fields map[string]jsoncompat.RawMessage
 	if err == nil {
-		err = json.Unmarshal(data, &fields)
+		err = jsoncompat.Unmarshal(data, &fields)
 	}
 	if err != nil {
 		envelope.Write(w, envelope.New(envelope.InvalidArgument, uicopy.T("api.bad_json", nil)).WithReason(err.Error()))
@@ -90,8 +89,6 @@ func (s *localServer) installSkill(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var request skills.InstallRequest
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
 	if session {
 		// A session may send only a skill, harness names, dry_run and the
 		// consent step's choices.
@@ -106,10 +103,10 @@ func (s *localServer) installSkill(w http.ResponseWriter, r *http.Request) {
 			Adopt          bool     `json:"adopt"`
 			AdoptHarnesses []string `json:"adopt_harnesses"`
 		}
-		err = decoder.Decode(&sessionRequest)
+		err = jsoncompat.UnmarshalStrict(data, &sessionRequest)
 		request = skills.InstallRequest{Skill: sessionRequest.Skill, Harnesses: sessionRequest.Harnesses, DryRun: sessionRequest.DryRun, ReplaceChanged: sessionRequest.ReplaceChanged, Adopt: sessionRequest.Adopt, AdoptHarnesses: sessionRequest.AdoptHarnesses}
 	} else {
-		err = decoder.Decode(&request)
+		err = jsoncompat.UnmarshalStrict(data, &request)
 	}
 	if err != nil {
 		envelope.Write(w, envelope.New(envelope.InvalidArgument, uicopy.T("api.bad_json", nil)).WithReason(err.Error()))

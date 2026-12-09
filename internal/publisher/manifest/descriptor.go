@@ -2,7 +2,9 @@ package manifest
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"strings"
 
@@ -51,43 +53,32 @@ func IsDescriptor(doc []byte) bool {
 // is missing). ok is false when the document is not one JSON object (invalid JSON, or another JSON value, or text after the value). It reads
 // token by token, so it has no limit of depth: a descriptor nested deeper than Descriptor reads is still recognised, and Descriptor then refuses it.
 func jsonFormat(doc []byte) (format string, ok bool) {
-	d := json.NewDecoder(bytes.NewReader(doc))
-	d.UseNumber() // 1e999 is a number to JSON.parse
-	if t, err := d.Token(); err != nil || t != json.Delim('{') {
+	d := jsontext.NewDecoder(bytes.NewReader(doc), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	if tok, err := d.ReadToken(); err != nil || tok.Kind() != '{' {
 		return "", false
 	}
-	for d.More() {
-		key, err := d.Token()
+	for d.PeekKind() != '}' {
+		keyTok, err := d.ReadToken()
 		if err != nil {
 			return "", false
 		}
-		value, err := d.Token()
+		key := keyTok.String()
+		raw, err := d.ReadValue()
 		if err != nil {
 			return "", false
-		}
-		if delim, nested := value.(json.Delim); nested {
-			// Skip a nested value by its brackets: no limit of depth, which a decoded value would have.
-			for depth := 1; depth > 0 && (delim == '[' || delim == '{'); {
-				t, err := d.Token()
-				if err != nil {
-					return "", false
-				}
-				if inner, ok := t.(json.Delim); ok {
-					if inner == '[' || inner == '{' {
-						depth++
-					} else {
-						depth--
-					}
-				}
-			}
 		}
 		if key == "format" { // the last of a repeated key counts; a value that is not text is no format
-			text, _ := value.(string)
-			format = text
+			var text string
+			if jsonv2.Unmarshal(raw, &text, jsonv1.DefaultOptionsV1()) == nil {
+				format = text
+			} else {
+				format = ""
+			}
 		}
 	}
-	// The closing bracket, and only white space after it, as JSON.parse has it (space, tab, line feed, carriage return).
-	if t, err := d.Token(); err != nil || t != json.Delim('}') || len(bytes.Trim(doc[d.InputOffset():], " \t\n\r")) != 0 {
+	_, _ = d.ReadToken()
+	// Only white space after closing brace, as JSON.parse has it (space, tab, line feed, carriage return).
+	if len(bytes.Trim(doc[d.InputOffset():], " \t\n\r")) != 0 {
 		return "", false
 	}
 	return format, true
@@ -272,17 +263,29 @@ func decodeJSON(doc []byte, into *any) error {
 			depth--
 		}
 	}
-	d := json.NewDecoder(bytes.NewReader(doc))
-	d.UseNumber() // JavaScript reads 1e999 as Infinity; a float64 would refuse it
-	if err := d.Decode(into); err != nil {
-		return err
+	dec := jsontext.NewDecoder(bytes.NewReader(doc), jsonv1.DefaultOptionsV1())
+	raw, err := dec.ReadValue()
+	if err != nil {
+		var discarded any
+		return jsonv2.Unmarshal(doc, &discarded, jsonv1.DefaultOptionsV1())
 	}
+	_ = jsonv2.Unmarshal(raw, into, jsonv1.DefaultOptionsV1(), rawNumbersOption)
+	rest := doc[dec.InputOffset():]
 	// Only white space may follow the value, as JSON.parse has it (space, tab, line feed, carriage return).
-	if len(bytes.Trim(doc[d.InputOffset():], " \t\n\r")) != 0 {
+	if len(bytes.Trim(rest, " \t\n\r")) != 0 {
 		return errTrailing
 	}
 	return nil
 }
+
+var rawNumbersOption = jsonv2.WithUnmarshalers(jsonv2.UnmarshalFromFunc(func(d *jsontext.Decoder, value *any) error {
+	if d.PeekKind() != '0' {
+		return errors.ErrUnsupported
+	}
+	tok, _ := d.ReadToken()
+	*value = jsonv1.Number(tok.String())
+	return nil
+}))
 
 type descriptorError string
 
@@ -302,7 +305,7 @@ func describeJSON(v any) string {
 		return rules.Quote(v)
 	case bool:
 		return "a boolean, not text"
-	case json.Number:
+	case jsonv1.Number:
 		return "a number, not text"
 	case []any:
 		return "a list, not text"
@@ -322,7 +325,7 @@ func keyLine(doc []byte, key string) int {
 
 // jsonErrorLine is the line of a JSON syntax error, or 1.
 func jsonErrorLine(doc []byte, err error) int {
-	var syntax *json.SyntaxError
+	var syntax *jsonv1.SyntaxError
 	if errors.As(err, &syntax) && syntax.Offset > 0 && int(syntax.Offset) <= len(doc) {
 		return 1 + bytes.Count(doc[:syntax.Offset], []byte("\n"))
 	}

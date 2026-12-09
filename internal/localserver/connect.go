@@ -1,7 +1,6 @@
 package localserver
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"github.com/strongo/cli-helpers/daemonlifecycle"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/redact"
 )
 
@@ -192,7 +192,7 @@ func (s *localServer) connectRequest(r *http.Request, method string, values url.
 	}
 	if message != "" {
 		recorder.Code = http.StatusBadRequest
-		_ = json.NewEncoder(recorder.Body).Encode(v1Error{Error: v1ErrorDetail{Code: "bad_request", Message: message}})
+		_ = jsoncompat.Encode(recorder.Body, v1Error{Error: v1ErrorDetail{Code: "bad_request", Message: message}})
 		return recorder
 	}
 	if id := values.Get("db"); id != "" {
@@ -274,7 +274,7 @@ func onlyConnectFields(values url.Values, decision bool) url.Values {
 // v1Message is the message of a /v1 error body, redacted.
 func v1Message(recorder *httptest.ResponseRecorder) string {
 	var failure v1Error
-	if err := json.Unmarshal(recorder.Body.Bytes(), &failure); err != nil || failure.Error.Message == "" {
+	if err := jsoncompat.Unmarshal(recorder.Body.Bytes(), &failure); err != nil || failure.Error.Message == "" {
 		return uicopy.T("connect.form_invalid", nil)
 	}
 	return redact.String(failure.Error.Message)

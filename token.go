@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/openvaultdb/ovdb/internal/cli"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
 
@@ -77,7 +77,7 @@ func serverBase(addr string) string {
 func doRequest(method, url, ownerToken string, body any) ([]byte, int, error) {
 	var bodyReader io.Reader
 	if body != nil {
-		b, err := json.Marshal(body)
+		b, err := jsoncompat.Marshal(body)
 		if err != nil {
 			return nil, 0, fmt.Errorf("marshal body: %w", err)
 		}
@@ -170,7 +170,7 @@ The token secret is printed ONCE and never stored — save it immediately.
 				DatabaseID string     `json:"databaseId"`
 				ExpiresAt  *time.Time `json:"expiresAt"`
 			}
-			if err = json.Unmarshal(b, &resp); err != nil {
+			if err = jsoncompat.Unmarshal(b, &resp); err != nil {
 				return fmt.Errorf("parse response: %w", err)
 			}
 			cmd.Println("Token created successfully.")
@@ -237,7 +237,7 @@ func newTokenListCmd(tf *tokenFlags) *cobra.Command {
 					RevokedAt    *time.Time `json:"revokedAt"`
 				} `json:"tokens"`
 			}
-			if err = json.Unmarshal(b, &resp); err != nil {
+			if err = jsoncompat.Unmarshal(b, &resp); err != nil {
 				return fmt.Errorf("parse response: %w", err)
 			}
 			if len(resp.Tokens) == 0 {

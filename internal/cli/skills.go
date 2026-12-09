@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bufio"
-	"encoding/json"
 	"io"
 	"os"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/client"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup/skills"
 )
 
@@ -46,7 +46,7 @@ func (a *App) skillsListCmd() *cobra.Command {
 				return err
 			}
 			var document skills.Document
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -145,7 +145,7 @@ func (a *App) skillsInstallCmd() *cobra.Command {
 				return err
 			}
 			var document skills.InstallDocument
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {

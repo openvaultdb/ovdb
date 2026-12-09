@@ -10,7 +10,7 @@ package main
 
 import (
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -23,7 +23,7 @@ type result struct{ Rule, Chain string }
 
 func main() {
 	var inputs []string
-	if err := json.NewDecoder(os.Stdin).Decode(&inputs); err != nil {
+	if err := json.UnmarshalRead(os.Stdin, &inputs); err != nil {
 		fmt.Fprintln(os.Stderr, "chain:", err)
 		os.Exit(1)
 	}
@@ -48,7 +48,7 @@ func main() {
 		}
 		out[i] = result{Rule: syntax.Rule, Chain: chain}
 	}
-	if err := json.NewEncoder(os.Stdout).Encode(out); err != nil {
+	if err := json.MarshalWrite(os.Stdout, out); err != nil {
 		fmt.Fprintln(os.Stderr, "chain:", err)
 		os.Exit(1)
 	}

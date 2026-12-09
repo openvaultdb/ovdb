@@ -3,12 +3,13 @@
 package skillstest
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 // PutPendingRecovery leaves in skillsDir the recovery journal an interrupted
@@ -68,7 +69,7 @@ func PutCommittedRecovery(t testing.TB, skillsDir, name string) {
 		t.Fatal(err)
 	}
 	var state map[string]any
-	if err := json.Unmarshal(raw, &state); err != nil {
+	if err := jsoncompat.Unmarshal(raw, &state); err != nil {
 		t.Fatal(err)
 	}
 	digest := ""
@@ -83,7 +84,7 @@ func PutCommittedRecovery(t testing.TB, skillsDir, name string) {
 		t.Fatalf("%s is not installed in %s", name, skillsDir)
 	}
 	state["recovery_id"] = id
-	raw, _ = json.Marshal(state)
+	raw, _ = jsoncompat.Marshal(state)
 	if err := os.WriteFile(statePath, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}

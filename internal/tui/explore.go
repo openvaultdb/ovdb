@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -10,6 +9,7 @@ import (
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/client"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 	"github.com/openvaultdb/ovdb/internal/setup/explore"
@@ -65,7 +65,7 @@ func (m Model) enterExplore() (Model, tea.Cmd) {
 			return exploreMenuMsg{err: err}
 		}
 		var document dbcontext.Document
-		if err := json.Unmarshal(body, &document); err != nil {
+		if err := jsoncompat.Unmarshal(body, &document); err != nil {
 			return exploreMenuMsg{err: err}
 		}
 		if document.Context == nil {
@@ -97,7 +97,7 @@ func exploreForDatabase(local *client.Local, ctx context.Context, database strin
 			return exploreMenuMsg{err: err}
 		}
 		var menu explore.Menu
-		if err := json.Unmarshal(menuBody, &menu); err != nil {
+		if err := jsoncompat.Unmarshal(menuBody, &menu); err != nil {
 			return exploreMenuMsg{err: err}
 		}
 		return exploreMenuMsg{database: database, menu: menu}
@@ -114,7 +114,7 @@ func (m Model) loadExploreCLICmd() tea.Cmd {
 			return exploreCLIMsg{err: err}
 		}
 		var document explore.DataTugCLI
-		if err := json.Unmarshal(body, &document); err != nil {
+		if err := jsoncompat.Unmarshal(body, &document); err != nil {
 			return exploreCLIMsg{err: err}
 		}
 		return exploreCLIMsg{document: document}

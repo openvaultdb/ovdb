@@ -3,7 +3,6 @@ package localserver
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 )
 
@@ -109,7 +109,7 @@ func (s *sessions) reload() error {
 	var document sessionsDocument
 	byHash := map[string]session{}
 	// An unreadable file signs everyone out rather than failing every page.
-	if json.Unmarshal(data, &document) == nil {
+	if jsoncompat.Unmarshal(data, &document) == nil {
 		for _, stored := range document.Sessions {
 			byHash[stored.Hash] = session{expiresAt: stored.ExpiresAt, sliding: stored.Sliding}
 		}
@@ -129,7 +129,7 @@ func (s *sessions) write() error {
 			delete(s.byHash, hash)
 		}
 	}
-	data, err := json.MarshalIndent(document, "", "  ")
+	data, err := jsoncompat.MarshalIndent(document, "  ")
 	if err != nil {
 		return err
 	}

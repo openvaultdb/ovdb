@@ -3,7 +3,6 @@ package cli
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,6 +13,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
 
@@ -33,7 +33,7 @@ func (a *App) enginesCmd() *cobra.Command {
 				return err
 			}
 			var document setup.EnginesDocument
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -142,7 +142,7 @@ func (a *App) listDatabases(cmd *cobra.Command, jsonOut bool) error {
 			return err
 		}
 		var document setup.DatabasesDocument
-		if err := json.Unmarshal(body, &document); err != nil {
+		if err := jsoncompat.Unmarshal(body, &document); err != nil {
 			return err
 		}
 		printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -210,7 +210,7 @@ func (a *App) createDatabase(cmd *cobra.Command, request setup.CreateRequest, no
 			return err
 		}
 		var result setup.DatabaseResult
-		if err := json.Unmarshal(body, &result); err != nil {
+		if err := jsoncompat.Unmarshal(body, &result); err != nil {
 			return err
 		}
 		printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -253,7 +253,7 @@ func (a *App) databasesRemoveCmd() *cobra.Command {
 				return err
 			}
 			var result setup.DatabaseResult
-			if err := json.Unmarshal(body, &result); err != nil {
+			if err := jsoncompat.Unmarshal(body, &result); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {
@@ -290,7 +290,7 @@ func (a *App) confirmRemove(cmd *cobra.Command, list func(ctx context.Context) (
 	location := id
 	if body, err := list(cmd.Context()); err == nil {
 		var document setup.DatabasesDocument
-		if json.Unmarshal(body, &document) == nil {
+		if jsoncompat.Unmarshal(body, &document) == nil {
 			for _, db := range document.Databases {
 				if db.ID == id && db.Location != "" {
 					location = db.Location

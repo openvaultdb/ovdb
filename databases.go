@@ -1,12 +1,12 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/spf13/cobra"
 
 	"github.com/openvaultdb/ovdb/internal/cli"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 )
 
 func newDatabasesCmd(app *cli.App) *cobra.Command {
@@ -19,7 +19,7 @@ func newDatabasesCmd(app *cli.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out, _ := json.MarshalIndent(body, "", "  ")
+			out, _ := jsoncompat.MarshalIndent(body, "  ")
 			_, _ = fmt.Fprintln(cmd.OutOrStdout(), string(out))
 			return nil
 		},

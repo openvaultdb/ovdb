@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 	"os"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/openvaultdb/ovdb/internal/client"
 	"github.com/openvaultdb/ovdb/internal/datapath"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 )
 
@@ -67,7 +67,7 @@ func (a *App) contextFor(cmd *cobra.Command, local *client.Local, flagDB string)
 		return dbcontext.Document{}, err
 	}
 	var document dbcontext.Document
-	if err := json.Unmarshal(body, &document); err != nil {
+	if err := jsoncompat.Unmarshal(body, &document); err != nil {
 		return document, err
 	}
 	for _, notice := range document.Notices {
@@ -111,7 +111,7 @@ func (a *App) useCmd() *cobra.Command {
 					return err
 				}
 				var document dbcontext.Document
-				if err := json.Unmarshal(body, &document); err != nil {
+				if err := jsoncompat.Unmarshal(body, &document); err != nil {
 					return err
 				}
 				for _, notice := range document.Notices {
@@ -145,7 +145,7 @@ func (a *App) useCmd() *cobra.Command {
 				return err
 			}
 			var document dbcontext.Document
-			if err := json.Unmarshal(body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(body, &document); err != nil {
 				return err
 			}
 			out.document(body, func(w io.Writer) { say(w, document.Message) })
@@ -242,7 +242,7 @@ func (a *App) cdCmd() *cobra.Command {
 				return err
 			}
 			var changed dbcontext.Document
-			if err := json.Unmarshal(body, &changed); err != nil {
+			if err := jsoncompat.Unmarshal(body, &changed); err != nil {
 				return err
 			}
 			printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {

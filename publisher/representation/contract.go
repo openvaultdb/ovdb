@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"crypto/sha256"
 	_ "embed"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
 	"strings"
@@ -432,50 +434,48 @@ func strictJSON(data []byte, limit int, out any) error {
 	if err := scalarEscapes(data); err != nil {
 		return err
 	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
+	dec := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowInvalidUTF8(false))
 	if err := tokens(dec, 0); err != nil {
 		return err
 	}
-	if _, err := dec.Token(); err != io.EOF {
+	if _, err := dec.ReadToken(); err != io.EOF {
 		return fmt.Errorf("JSON trailing data")
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
 	// The contract/schema is closed separately. Referenced canonical documents
 	// retain their full existing ModelSpec/MeaningGraph surface.
-	return decoder.Decode(out)
+	return jsonv2.Unmarshal(data, out, jsonv1.DefaultOptionsV1())
 }
-func tokens(dec *json.Decoder, depth int) error {
+func tokens(dec *jsontext.Decoder, depth int) error {
 	if depth > 32 {
 		return fmt.Errorf("JSON too deeply nested")
 	}
-	tok, err := dec.Token()
+	tok, err := dec.ReadToken()
 	if err != nil {
 		return err
 	}
-	delimiter, ok := tok.(json.Delim)
-	if !ok {
-		return nil
-	}
-	seen := map[string]bool{}
-	for dec.More() {
-		if delimiter == '{' {
-			key, err := dec.Token()
-			if err != nil {
+	switch tok.Kind() {
+	case '{':
+		for dec.PeekKind() != '}' {
+			if _, err := dec.ReadToken(); err != nil {
 				return err
 			}
-			name := key.(string)
-			if seen[name] {
-				return fmt.Errorf("duplicate JSON key %q", name)
+			if err := tokens(dec, depth+1); err != nil {
+				return err
 			}
-			seen[name] = true
 		}
-		if err := tokens(dec, depth+1); err != nil {
-			return err
+		_, err = dec.ReadToken()
+		return err
+	case '[':
+		for dec.PeekKind() != ']' {
+			if err := tokens(dec, depth+1); err != nil {
+				return err
+			}
 		}
+		_, err = dec.ReadToken()
+		return err
+	default:
+		return nil
 	}
-	_, err = dec.Token()
-	return err
 }
 func hex(s string, n int) bool { return len(s) == n && strings.Trim(s, "0123456789abcdef") == "" }
 
@@ -569,7 +569,7 @@ func checkSnapshot(data []byte, c Contract) error {
 
 func compileSchema(id string, data []byte) (*jsonschema.Schema, error) {
 	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
+	if err := jsonv2.Unmarshal(data, &value, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, err
 	}
 	compiler := jsonschema.NewCompiler()
@@ -580,7 +580,7 @@ func compileSchema(id string, data []byte) (*jsonschema.Schema, error) {
 }
 func decodeDocument(data []byte) (*Document, error) {
 	var doc Document
-	if err := json.Unmarshal(data, &doc); err != nil {
+	if err := jsonv2.Unmarshal(data, &doc, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, err
 	}
 	return &doc, nil

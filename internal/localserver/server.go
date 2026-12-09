@@ -11,7 +11,6 @@ package localserver
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -31,6 +30,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 	"github.com/openvaultdb/ovdb/internal/redact"
 	"github.com/openvaultdb/ovdb/internal/runtime"
@@ -668,7 +668,7 @@ func (s *localServer) rootCollections(ctx context.Context, db string) ([]string,
 	s.data.ServeHTTP(recorder, request)
 	if recorder.Code >= http.StatusMultipleChoices {
 		var failure v1Error
-		_ = json.Unmarshal(recorder.Body.Bytes(), &failure)
+		_ = jsoncompat.Unmarshal(recorder.Body.Bytes(), &failure)
 		message := failure.Error.Message
 		if message == "" {
 			message = http.StatusText(recorder.Code)
@@ -678,7 +678,7 @@ func (s *localServer) rootCollections(ctx context.Context, db string) ([]string,
 	var document struct {
 		Collections []string `json:"collections"`
 	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &document); err != nil {
+	if err := jsoncompat.Unmarshal(recorder.Body.Bytes(), &document); err != nil {
 		return nil, err
 	}
 	return document.Collections, nil
@@ -699,7 +699,7 @@ func (s *localServer) seedData(ctx context.Context, id string, ops []demo.Op) er
 	for _, o := range ops {
 		batch.Ops = append(batch.Ops, op{Op: "insert", Key: strings.TrimPrefix(o.Path, "/"), Data: o.Data})
 	}
-	body, err := json.Marshal(batch)
+	body, err := jsoncompat.Marshal(batch)
 	if err != nil {
 		return err
 	}
@@ -713,7 +713,7 @@ func (s *localServer) seedData(ctx context.Context, id string, ops []demo.Op) er
 	s.data.ServeHTTP(recorder, request)
 	if recorder.Code >= http.StatusMultipleChoices {
 		var failure v1Error
-		_ = json.Unmarshal(recorder.Body.Bytes(), &failure)
+		_ = jsoncompat.Unmarshal(recorder.Body.Bytes(), &failure)
 		if failure.Error.Message == "" {
 			failure.Error.Message = http.StatusText(recorder.Code)
 		}
@@ -771,7 +771,7 @@ func (s *localServer) putConfig(w http.ResponseWriter, r *http.Request) {
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	data, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	if err == nil && len(strings.TrimSpace(string(data))) > 0 {
-		err = json.Unmarshal(data, v)
+		err = jsoncompat.Unmarshal(data, v)
 	}
 	if err != nil {
 		envelope.Write(w, envelope.New(envelope.InvalidArgument, uicopy.T("api.bad_json", nil)).WithReason(err.Error()))

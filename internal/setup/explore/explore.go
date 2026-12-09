@@ -14,7 +14,6 @@
 package explore
 
 import (
-	"encoding/json"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +22,7 @@ import (
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
@@ -117,7 +117,7 @@ func WriteDescriptor(path string, descriptor Descriptor) error {
 	if err := paths.EnsurePrivateDir(filepath.Dir(path)); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(descriptor, "", "  ")
+	data, err := jsoncompat.MarshalIndent(descriptor, "  ")
 	if err != nil {
 		return err
 	}

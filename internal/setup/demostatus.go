@@ -1,7 +1,6 @@
 package setup
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 )
 
@@ -52,7 +52,7 @@ func ReadDemos(home string) []DemoRecord {
 		return nil
 	}
 	var document demosDocument
-	if json.Unmarshal(data, &document) != nil {
+	if jsoncompat.Unmarshal(data, &document) != nil {
 		return nil
 	}
 	return document.Demos

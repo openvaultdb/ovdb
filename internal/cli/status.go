@@ -1,13 +1,13 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
 
@@ -24,7 +24,7 @@ func (a *App) Status(cmd *cobra.Command, jsonOut bool) error {
 			return err
 		}
 		var status setup.Status
-		if err := json.Unmarshal(body, &status); err != nil {
+		if err := jsoncompat.Unmarshal(body, &status); err != nil {
 			return err
 		}
 		printer{cmd: cmd, json: jsonOut}.document(body, func(w io.Writer) {

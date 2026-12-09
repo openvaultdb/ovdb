@@ -2,12 +2,12 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/runtime"
 	"github.com/openvaultdb/ovdb/internal/setup"
 	"github.com/openvaultdb/ovdb/internal/setup/demo"
@@ -47,7 +47,7 @@ func (l *Local) trackCreate(start time.Time, request *setup.CreateRequest, err *
 func (l *Local) trackConnect(start time.Time, request *setup.ConnectRequest, body *[]byte, err *error) {
 	engine := request.Engine
 	var result setup.DatabaseResult
-	if *err == nil && json.Unmarshal(*body, &result) == nil && result.Database.Engine != "" {
+	if *err == nil && jsoncompat.Unmarshal(*body, &result) == nil && result.Database.Engine != "" {
 		engine = result.Database.Engine
 	}
 	l.Telemetry.Record(telemetry.NewDatabaseConnected(engine, *err == nil, time.Since(start)))
@@ -56,7 +56,7 @@ func (l *Local) trackConnect(start time.Time, request *setup.ConnectRequest, bod
 
 func (l *Local) trackDemoInstall(body *[]byte, err *error) {
 	var document demo.Document
-	already := *err == nil && json.Unmarshal(*body, &document) == nil && document.AlreadyInstalled
+	already := *err == nil && jsoncompat.Unmarshal(*body, &document) == nil && document.AlreadyInstalled
 	l.Telemetry.Record(telemetry.NewDemoInstalled(*err == nil, already))
 	l.failed("demo", *err)
 }
@@ -68,7 +68,7 @@ func (l *Local) trackDemoOpen(err *error) {
 
 func (l *Local) trackDataTugCLI(body *[]byte, err *error) {
 	var document explore.DataTugCLI
-	found := *err == nil && json.Unmarshal(*body, &document) == nil && document.OnPath
+	found := *err == nil && jsoncompat.Unmarshal(*body, &document) == nil && document.OnPath
 	l.Telemetry.Record(telemetry.NewExploreDataSelected("datatug_cli", found))
 	l.failed("explore", *err)
 }
@@ -114,7 +114,7 @@ func (l *Local) SetTelemetry(ctx context.Context, change telemetry.Change) (tele
 				return telemetry.Document{}, err
 			}
 			var document telemetry.Document
-			if err := json.Unmarshal(response.Body, &document); err != nil {
+			if err := jsoncompat.Unmarshal(response.Body, &document); err != nil {
 				return telemetry.Document{}, err
 			}
 			changed, backup = document.Changed != nil && *document.Changed, document.Backup

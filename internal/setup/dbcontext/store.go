@@ -1,7 +1,6 @@
 package dbcontext
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/url"
@@ -13,6 +12,7 @@ import (
 	uicopy "github.com/openvaultdb/ovdb/copy"
 	"github.com/openvaultdb/ovdb/internal/datapath"
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/paths"
 )
 
@@ -105,7 +105,7 @@ func read(file string) *stored {
 		return nil
 	}
 	var s stored
-	if json.Unmarshal(data, &s) != nil || s.Database == "" {
+	if jsoncompat.Unmarshal(data, &s) != nil || s.Database == "" {
 		return nil
 	}
 	return &s
@@ -299,7 +299,7 @@ func write(file string, record stored) error {
 	if err := paths.EnsurePrivateDir(filepath.Dir(file)); err != nil && !errors.Is(err, paths.ErrNotPrivate) {
 		return err
 	}
-	data, err := json.MarshalIndent(record, "", "  ")
+	data, err := jsoncompat.MarshalIndent(record, "  ")
 	if err != nil {
 		return err
 	}

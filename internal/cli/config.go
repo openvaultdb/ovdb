@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"io"
 	"slices"
 	"strconv"
@@ -10,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	uicopy "github.com/openvaultdb/ovdb/copy"
+	"github.com/openvaultdb/ovdb/internal/jsoncompat"
 	"github.com/openvaultdb/ovdb/internal/runtime"
 	"github.com/openvaultdb/ovdb/internal/setup"
 )
@@ -27,7 +27,7 @@ func (a *App) configCmd() *cobra.Command {
 
 func decodeConfig(body []byte) (setup.ConfigDocument, error) {
 	var document setup.ConfigDocument
-	err := json.Unmarshal(body, &document)
+	err := jsoncompat.Unmarshal(body, &document)
 	return document, err
 }
 

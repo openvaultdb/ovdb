@@ -2,7 +2,7 @@ package repo
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -328,7 +328,7 @@ func (c *checker) columns(path string, m manifest.Manifest, spec modelSpec) {
 // endsEarly reports whether err says that the data ended before the JSON value did: the decoder says it in three ways (EOF, unexpected EOF, and a syntax
 // error whose text is "unexpected end of JSON input"), by the place it ended in, and they are one fault.
 func endsEarly(err error) bool {
-	var syntax *json.SyntaxError
+	var syntax *jsonv1.SyntaxError
 	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &syntax) && syntax.Error() == "unexpected end of JSON input"
 }
 
@@ -347,7 +347,7 @@ func names(list []string) string {
 
 // jsonLine is the line where the decoder says a syntax error is, or 0.
 func jsonLine(data []byte, err error) int {
-	var syntax *json.SyntaxError
+	var syntax *jsonv1.SyntaxError
 	if errors.As(err, &syntax) {
 		return lineAt(data, int(syntax.Offset))
 	}
