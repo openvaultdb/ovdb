@@ -77,6 +77,7 @@ func TestServeAuthOnLoopbackCompletesTheConnectFlow(t *testing.T) {
 		{"--addr", "localhost:0"},
 		{"--addr", "[::1]:0"},
 		{"--addr", "127.0.0.1:0", "--public-url", "http://localhost:8080"},
+		{"--addr", "127.0.0.1:0", "--public-url", "http://ovdb.localhost:8080"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			out := serveAuthRun(t, args, func(base string) {
