@@ -148,6 +148,27 @@ func TestConnectFlowNeedsSession(t *testing.T) {
 	}
 }
 
+// An app may use any address local mode answers on, so a code approved on one
+// is exchanged on each of them; first of all ovdb.localhost, the address that
+// OVDB shows.
+func TestConnectCodeIsExchangedOnEveryLocalAddress(t *testing.T) {
+	t.Parallel()
+	f := connectFixture(t)
+	session := f.signIn(t, primaryHost)
+	for host := range allowedHosts(testPort) {
+		location, err := url.Parse(returnLocation(f.approve(t, session, "approve", sameOrigin(primaryHost))))
+		if err != nil || location.Query().Get("code") == "" {
+			t.Fatalf("approve went to %v (%v)", location, err)
+		}
+		form := url.Values{"grant_type": {"authorization_code"}, "code": {location.Query().Get("code")}, "client_id": {"todo-app"}}
+		rec := f.do(t, request{method: http.MethodPost, path: "/token", host: host, body: form.Encode(),
+			contentType: "application/x-www-form-urlencoded", header: map[string]string{"Origin": testApp}})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "access_token") {
+			t.Errorf("exchange on %s = %d %s", host, rec.Code, rec.Body)
+		}
+	}
+}
+
 // AC:cross-site-cookie-post-blocked for the consent form: another site cannot
 // approve with the browser's session.
 func TestCrossSiteConsentIsRejected(t *testing.T) {
