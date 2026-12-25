@@ -226,8 +226,8 @@ created databases persist as manifests in the data-dir and are remounted on rest
 					return err
 				}
 				opts = append(opts, server.WithAuth(&auth.Config{OwnerToken: ownerToken, Store: store}))
-				if err := authorizePageRefusal(addr, publicURL); err != nil {
-					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "the /authorize page is off: %v\n", err)
+				if refused := authorizePageRefusal(addr, publicURL); refused != "" {
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "the /authorize page is off: it approves access without signing anyone in, so it is served only on loopback, and %s is not; tokens work as before\n", refused)
 				} else {
 					opts = append(opts, server.WithAuthorizePage(addr))
 				}
@@ -440,22 +440,28 @@ func (s *serveRequests) cleanup(release func()) {
 	cleanup()
 }
 
-// authorizePageRefusal returns why openvaultdb-go would not serve the
-// /authorize page, which signs nobody in, on a server that listens on addr and
-// is reached at publicURL (empty when not stated), or nil when it would. The
-// library is asked, with a server that has nothing else to refuse, so that ovdb
-// holds no copy of its rule that could come to differ.
-func authorizePageRefusal(addr, publicURL string) error {
-	opts := []server.Option{server.WithAuthorizePage(addr)}
-	if publicURL != "" {
-		opts = append(opts, server.WithPublicOrigin(publicURL))
+// authorizePageRefusal returns the flag and value for which openvaultdb-go
+// refuses to serve the /authorize page, which signs nobody in, on a server that
+// listens on addr and is reached at publicURL (empty when not stated), or ""
+// when it would serve it. The library is asked, with servers that have nothing
+// else to refuse, so that ovdb holds no copy of its rule that could come to
+// differ. Its own error is not shown: it blames the listen address for both.
+func authorizePageRefusal(addr, publicURL string) string {
+	refuses := func(opts ...server.Option) bool {
+		probe, err := server.NewChecked(appVersion, nil, append(opts, server.WithAuthorizePage(addr))...)
+		if err != nil {
+			return true
+		}
+		probe.CloseSnapshots()
+		return false
 	}
-	probe, err := server.NewChecked(appVersion, nil, opts...)
-	if err != nil {
-		return err
+	if refuses() {
+		return fmt.Sprintf("--addr %q", addr)
 	}
-	probe.CloseSnapshots()
-	return nil
+	if publicURL != "" && refuses(server.WithPublicOrigin(publicURL)) {
+		return fmt.Sprintf("--public-url %q", publicURL)
+	}
+	return ""
 }
 
 // isNonLoopback reports whether addr (host:port) binds to a non-loopback

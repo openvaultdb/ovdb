@@ -120,13 +120,13 @@ func TestServeAuthOffLoopbackHasNoPageAndKeepsTokens(t *testing.T) {
 		args []string
 		why  string // what the line names as the cause
 	}{
-		{[]string{"--addr", "0.0.0.0:0"}, `listen address "0.0.0.0:0"`},
-		{[]string{"--addr", "[::]:0"}, `listen address "[::]:0"`},
-		{[]string{"--addr", ":6832"}, `listen address ":6832"`},
-		{[]string{"--addr", ""}, `listen address ""`},
-		{[]string{"--addr", "192.0.2.1:6832"}, `listen address "192.0.2.1:6832"`},
-		{[]string{"--addr", "unix:/run/ovdb.sock"}, `listen address "unix:/run/ovdb.sock"`},
-		{[]string{"--public-url", "https://db.example"}, `public origin "https://db.example"`},
+		{[]string{"--addr", "0.0.0.0:0"}, `--addr "0.0.0.0:0"`},
+		{[]string{"--addr", "[::]:0"}, `--addr "[::]:0"`},
+		{[]string{"--addr", ":6832"}, `--addr ":6832"`},
+		{[]string{"--addr", ""}, `--addr ""`},
+		{[]string{"--addr", "192.0.2.1:6832"}, `--addr "192.0.2.1:6832"`},
+		{[]string{"--addr", "unix:/run/ovdb.sock"}, `--addr "unix:/run/ovdb.sock"`},
+		{[]string{"--public-url", "https://db.example"}, `--public-url "https://db.example"`},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			out := serveAuthRun(t, tc.args, func(base string) {
@@ -164,7 +164,7 @@ func TestServeAuthOffLoopbackHasNoPageAndKeepsTokens(t *testing.T) {
 					lines = append(lines, line)
 				}
 			}
-			if len(lines) != 1 || !strings.HasPrefix(lines[0], authorizePageOff+tc.why+": ") {
+			if len(lines) != 1 || !strings.HasPrefix(lines[0], authorizePageOff) || !strings.Contains(lines[0], ", and "+tc.why+" is not;") {
 				t.Errorf("lines about the page = %q", lines)
 			}
 		})
