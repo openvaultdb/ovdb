@@ -20,7 +20,7 @@ require (
 	github.com/dal-go/record v0.1.5
 	github.com/ingitdb/ingitdb-go/ingitdb v0.9.0
 	github.com/meaninggraph/cli v0.2.0
-	github.com/openvaultdb/openvaultdb-go v0.26.1
+	github.com/openvaultdb/openvaultdb-go v0.26.6-0.20261225105246-75d088d29b16
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/cobra v1.10.2
 	github.com/strongo/buildinfo v0.3.2
@@ -55,7 +55,7 @@ require (
 	github.com/dal-go/dalgo2mysql v0.2.2 // indirect
 	github.com/dal-go/dalgo2postgres v0.9.4 // indirect
 	github.com/dal-go/dalgo2sql v0.29.7 // indirect
-	github.com/dal-go/dalgo2sqlite v0.4.5 // indirect
+	github.com/dal-go/dalgo2sqlite v0.4.7 // indirect
 	github.com/danieljoos/wincred v1.2.2 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect

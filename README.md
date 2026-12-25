@@ -63,6 +63,14 @@ ovdb --help
   a browser for the generic server page, then browse `/ovdb/dbs/` and each
   database profile. Use `--public-url https://your.example` when a reverse
   proxy provides the externally reachable origin for connection URLs.
+  With `--auth`, every request needs a bearer token: the owner token, or an app
+  token the owner issues (`ovdb token create`). The app connect flow's approval
+  page, `/authorize`, signs nobody in, so it is served only when `--addr` is
+  `localhost` or a loopback IP (the default is) and `--public-url`, if given, is
+  loopback too. Otherwise the server starts without the page and says why;
+  tokens work as before. Don't use `--auth` on a loopback address behind a
+  reverse proxy without `--public-url`: the server can't always tell that a
+  proxy is there, and would then serve the page through it.
 - **`ovdb status`** — show the status of a running `ovdb serve` instance.
 - **`ovdb databases`** — list, and (`databases create`) create, databases on
   a running server.

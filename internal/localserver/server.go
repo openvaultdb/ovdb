@@ -15,11 +15,13 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -145,6 +147,8 @@ func New(opts Options) (*Handler, error) {
 	}
 	dataServer := server.New(opts.Record.Version, opts.Databases,
 		server.WithAuth(&auth.Config{OwnerToken: opts.Secret, Store: store}),
+		// runtime.Listen binds this address and [::1], nothing else.
+		server.WithAuthorizePage(net.JoinHostPort("127.0.0.1", strconv.Itoa(opts.Record.Port))),
 		server.WithReadOnly(config.Server.ReadOnly),
 		server.WithLogger(slog.New(captureErrors(slog.Default().Handler()))))
 	registry, err := setup.OpenRegistry(opts.Dirs, dataServer, logf(opts.ErrorLog, opts.Now), setup.RegistryOptions{MountTimeout: opts.MountTimeout})
