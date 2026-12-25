@@ -25,6 +25,7 @@ import (
 	"github.com/openvaultdb/ovdb/internal/porttest"
 	"github.com/openvaultdb/ovdb/internal/runtime"
 	"github.com/openvaultdb/ovdb/internal/setup"
+	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 )
 
 const (
@@ -73,7 +74,7 @@ func freePort(t *testing.T) int {
 // and stop a server: Command re-executes this test binary as the child.
 func realModel(t *testing.T, port int) Model {
 	t.Helper()
-	base := t.TempDir()
+	base := dbcontext.Canonical(t.TempDir())
 	dirs := paths.Dirs{Home: filepath.Join(base, "home"), Runtime: filepath.Join(base, "run"), Data: filepath.Join(base, "data")}
 	userHome := filepath.Join(base, "user")
 	local := &client.Local{

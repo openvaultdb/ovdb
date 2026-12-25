@@ -14,6 +14,7 @@ import (
 	"github.com/openvaultdb/ovdb/internal/localserver"
 	"github.com/openvaultdb/ovdb/internal/paths"
 	"github.com/openvaultdb/ovdb/internal/setup"
+	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 )
 
 // testModel builds a root Model over a *client.Local pointed at a fresh
@@ -21,7 +22,7 @@ import (
 // server, exactly like internal/client's own tests.
 func testModel(t *testing.T, width, height int) Model {
 	t.Helper()
-	base := t.TempDir()
+	base := dbcontext.Canonical(t.TempDir())
 	local := &client.Local{
 		Dirs: paths.Dirs{
 			Home: filepath.Join(base, "home"), Runtime: filepath.Join(base, "run"), Data: filepath.Join(base, "data"),

@@ -15,6 +15,7 @@ import (
 	"github.com/openvaultdb/ovdb/internal/cli"
 	"github.com/openvaultdb/ovdb/internal/envelope"
 	"github.com/openvaultdb/ovdb/internal/setup"
+	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 	"github.com/openvaultdb/ovdb/internal/setup/skills"
 	embedded "github.com/openvaultdb/ovdb/skills"
 )
@@ -93,7 +94,8 @@ func TestSkillInstallDirOutsideHomeRefused(t *testing.T) {
 // started with CODEX_HOME=/x installs where the client's CODEX_HOME=/y says.
 func TestSkillInstallThroughServer(t *testing.T) {
 	e := previewEnv(t)
-	serverCodex, clientCodex := filepath.Join(t.TempDir(), "x"), filepath.Join(t.TempDir(), "y")
+	codexHomes := dbcontext.Canonical(t.TempDir())
+	serverCodex, clientCodex := filepath.Join(codexHomes, "x"), filepath.Join(codexHomes, "y")
 	e.app.ChildEnv = append(e.app.ChildEnv, "CODEX_HOME="+serverCodex)
 	if r := e.run("server", "start"); r.code != 0 {
 		t.Fatalf("start: %+v", r)

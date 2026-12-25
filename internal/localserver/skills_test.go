@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/openvaultdb/ovdb/internal/envelope"
+	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 	"github.com/openvaultdb/ovdb/internal/setup/skills"
 	embedded "github.com/openvaultdb/ovdb/skills"
 )
@@ -97,7 +98,7 @@ func TestSkillsEndpoints(t *testing.T) {
 
 	// The CLI (instance secret) sends what it resolved: a harness layout
 	// anywhere (CODEX_HOME=/y), or a --dir under the home; nothing else.
-	codexHome := filepath.Join(t.TempDir(), "y", "skills")
+	codexHome := filepath.Join(dbcontext.Canonical(t.TempDir()), "y", "skills")
 	target, _ := json.Marshal(skills.InstallRequest{Skill: skills.Storage, Targets: []skills.RequestTarget{{Harness: "codex", SkillsDir: codexHome}}})
 	if response := post(string(target), "", testSecret); response.code != http.StatusCreated {
 		t.Errorf("codex target = %d %s", response.code, response.body)

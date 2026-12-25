@@ -23,6 +23,7 @@ import (
 	"github.com/openvaultdb/ovdb/internal/paths"
 	"github.com/openvaultdb/ovdb/internal/porttest"
 	"github.com/openvaultdb/ovdb/internal/runtime"
+	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 	"github.com/openvaultdb/ovdb/internal/telemetry"
 )
 
@@ -98,7 +99,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	base := t.TempDir()
+	base := dbcontext.Canonical(t.TempDir())
 	e := &env{t: t, dirs: paths.Dirs{
 		Home: filepath.Join(base, "home"), Runtime: filepath.Join(base, "run"), Data: filepath.Join(base, "data"),
 	}}
