@@ -31,16 +31,12 @@ jobs:
     name: Build + release (GitHub release, Homebrew cask)
     # Pinned to an immutable tag rather than the retired floating `v1` of
     # strongo/cicd. This is load-bearing, not cosmetic: `@v1` DEFINES the
-    # require_notarized_macos input below but historically did not (as of
-    # the fleet's sneat-cli/ingitdb-cli setups) reliably contain the
-    # macos_signing_preflight job that input is supposed to gate — on a
-    # stale `@v1` the gate can silently no-op, and a stale/revoked Apple
-    # credential would then ship an unsigned darwin binary via the Homebrew
-    # cask with no failure anywhere. v1.14.15 verified (by reading
-    # strongo/cicd's release.yml at that exact tag) to define
-    # require_notarized_macos and contain the macos_signing_preflight job
-    # gated on it. Bump this pin deliberately, and re-verify the preflight
-    # job is still wired, rather than tracking `@v1`.
+    # require_notarized_macos input below but did not always contain the job
+    # that enforces it. Without that job the gate silently does nothing, and
+    # a revoked Apple credential would ship an unsigned darwin binary through
+    # the Homebrew cask. In v1.28.0 the job is macos_verify_and_promote: it
+    # verifies the draft release before making it public. When you bump this
+    # pin, check that the job is still there and still wired to the input.
     uses: strongo/cicd/.github/workflows/release.yml@v1.28.0
     permissions:
       contents: write

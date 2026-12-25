@@ -17,6 +17,7 @@ import (
 	"github.com/openvaultdb/ovdb/internal/paths"
 	"github.com/openvaultdb/ovdb/internal/runtime"
 	"github.com/openvaultdb/ovdb/internal/setup"
+	"github.com/openvaultdb/ovdb/internal/setup/dbcontext"
 	"github.com/openvaultdb/ovdb/internal/setup/explore"
 	"github.com/openvaultdb/ovdb/internal/setup/skills"
 )
@@ -46,7 +47,7 @@ var consoleStub = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) 
 
 func newFixture(t *testing.T, options ...func(*Options)) *fixture {
 	t.Helper()
-	base := t.TempDir()
+	base := dbcontext.Canonical(t.TempDir())
 	dirs := paths.Dirs{Home: filepath.Join(base, "home"), Runtime: filepath.Join(base, "run"), Data: filepath.Join(base, "data")}
 	for _, dir := range []string{dirs.Home, dirs.Runtime} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
